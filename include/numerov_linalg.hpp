@@ -518,4 +518,37 @@ inline double bessel_i_unit(int m, double R) {
   return pref * sum;
 }
 
+/// Exact eigenvalues (descending, non-negative) of an n x n complex Hermitian matrix H = A + i B
+/// via real symmetric 2n x 2n embedding M = [[A, -B], [B, A]].
+inline void hermitian_eigenvalues_desc(int n, const std::vector<cplx>& H,
+                                       std::vector<double>& evals) {
+  if (n <= 0) {
+    evals.clear();
+    return;
+  }
+  const int m = 2 * n;
+  std::vector<double> M(static_cast<std::size_t>(m) * static_cast<std::size_t>(m), 0.0);
+  for (int r = 0; r < n; ++r) {
+    for (int c = 0; c < n; ++c) {
+      const cplx hrc = H[static_cast<std::size_t>(r) * static_cast<std::size_t>(n) + static_cast<std::size_t>(c)];
+      const double a = hrc.real();
+      const double b = hrc.imag();
+      M[static_cast<std::size_t>(r) * m + c] = a;
+      M[static_cast<std::size_t>(r) * m + (n + c)] = -b;
+      M[static_cast<std::size_t>(n + r) * m + c] = b;
+      M[static_cast<std::size_t>(n + r) * m + (n + c)] = a;
+    }
+  }
+  std::vector<double> raw_evals;
+  std::vector<double> Q;
+  jacobi_symmetric_eigen(m, M, raw_evals, Q);
+  std::sort(raw_evals.begin(), raw_evals.end(), [](double x, double y) { return x > y; });
+  evals.resize(static_cast<std::size_t>(n));
+  for (int k = 0; k < n; ++k) {
+    const double avg = 0.5 * (raw_evals[static_cast<std::size_t>(2 * k)] +
+                              raw_evals[static_cast<std::size_t>(2 * k + 1)]);
+    evals[static_cast<std::size_t>(k)] = std::max(0.0, avg);
+  }
+}
+
 } // namespace lineshine

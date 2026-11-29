@@ -29,6 +29,7 @@ mkdir -p bin
 "$CXX_BIN" $CXXFLAGS src/qprop1e_core.cpp src/main_1e.cpp -o bin/qprop1e -lm
 "$CXX_BIN" $CXXFLAGS src/qprop2e_core.cpp src/main_2e.cpp -o bin/qprop2e -lm
 "$CXX_BIN" $CXXFLAGS src/tdse2e_1d1d.cpp -o bin/tdse2e_1d1d -lm
+"$CXX_BIN" $CXXFLAGS src/tdse1e_qed.cpp -o bin/tdse1e_qed -lm
 
 if command -v "$MPICXX_BIN" >/dev/null 2>&1; then
   echo "[lineshine_build] Building hybrid MPI+OpenMP targets (qprop1e_mpi, qprop2e_mpi) with $MPICXX_BIN"

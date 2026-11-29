@@ -24,7 +24,7 @@ void print_usage() {
             << "  --imag-steps NS --imag-dt DT --threads P --emulate-mpi R\n"
             << "  --vee-mode low_mem|table --compare-serial --compare-vee-table\n"
             << "  --save-ckpt PATH --load-ckpt PATH --ckpt-every K --max-wall-sec SEC\n"
-            << "  --trace-csv PATH --sample-every K\n"
+            << "  --core-radius RC --trace-csv PATH --sample-every K\n"
             << "  --dump-s0-pdf PATH (writes |Phi_000(r1,r2)|^2 matrix)\n";
 }
 
@@ -146,6 +146,7 @@ int main(int argc, char** argv) {
     else if (arg == "--load-ckpt") load_ckpt_path = need_val(arg);
     else if (arg == "--ckpt-every") cfg.ckpt_every = static_cast<std::size_t>(std::stoul(need_val(arg)));
     else if (arg == "--max-wall-sec") cfg.max_wall_sec = std::stod(need_val(arg));
+    else if (arg == "--core-radius") cfg.core_radius = std::stod(need_val(arg));
     else if (arg == "--compare-serial") compare_serial = true;
     else if (arg == "--compare-vee-table") { compare_serial = true; compare_vee_table = true; }
     else if (arg == "--print-wk") print_wk = true;
@@ -281,6 +282,9 @@ int main(int argc, char** argv) {
       res.final_energy = imag_energy;
       res.final_exch_residual = m_gs.exch_residual;
       res.final_s_lin = m_gs.s_lin;
+      res.final_p_bb = m_gs.p_bb;
+      res.final_p_bi = m_gs.p_bi;
+      res.final_p_ii = m_gs.p_ii;
       res.real_steps = 0;
       res.start_step = 0;
       res.completed_steps = 0;
@@ -377,6 +381,9 @@ int main(int argc, char** argv) {
               << "  \"final_exch_residual\": " << out_sum.res.final_exch_residual << ",\n"
               << "  \"max_unitarity_drift\": " << out_sum.res.max_unitarity_drift << ",\n"
               << "  \"final_s_lin\": " << out_sum.res.final_s_lin << ",\n"
+              << "  \"final_p_bb\": " << out_sum.res.final_p_bb << ",\n"
+              << "  \"final_p_bi\": " << out_sum.res.final_p_bi << ",\n"
+              << "  \"final_p_ii\": " << out_sum.res.final_p_ii << ",\n"
               << "  \"compare_serial_ms\": " << out_sum.cmp_serial_ms << ",\n"
               << "  \"compare_max_abs_psi\": " << out_sum.cmp_max_abs << ",\n"
               << "  \"compare_l2_rel_psi\": " << out_sum.cmp_l2_rel << ",\n"

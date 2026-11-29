@@ -1405,6 +1405,35 @@ Qprop2eSample Qprop2eSolver::measure(double t, bool with_entanglement) const {
 
   s.exch_residual = exchange_symmetry_residual();
 
+  // Spatial core/continuum partition P_BB, P_BI, P_II
+  double s_bb = 0.0, s_bi = 0.0, s_ii = 0.0;
+  if (local_Nr_ > 0) {
+    const double rc = cfg_.core_radius;
+#ifdef _OPENMP
+#pragma omp parallel for num_threads(nthreads) reduction(+ : s_bb, s_bi, s_ii) collapse(2) schedule(static) if (nthreads > 1 && local_Nr_ > 8)
+#endif
+    for (std::size_t a = 0; a < n_chan; ++a) {
+      for (std::size_t u1 = 0; u1 < local_Nr_; ++u1) {
+        const double r1 = static_cast<double>(i1_start_ + u1 + 1) * dr;
+        const bool in1 = (r1 <= rc);
+        const cplx* row = &phi_[a * stride + u1 * Nr];
+        for (std::size_t i2 = 0; i2 < Nr; ++i2) {
+          const double p = std::norm(row[i2]);
+          const double r2 = static_cast<double>(i2 + 1) * dr;
+          const bool in2 = (r2 <= rc);
+          if (in1 && in2) s_bb += p;
+          else if (in1 || in2) s_bi += p;
+          else s_ii += p;
+        }
+      }
+    }
+  }
+  double part[3] = {s_bb, s_bi, s_ii};
+  comm_.allreduce_sum(part, 3);
+  s.p_bb = part[0] * dr2;
+  s.p_bi = part[1] * dr2;
+  s.p_ii = part[2] * dr2;
+
   // Dipole expectation <z1 + z2> and Ehrenfest acceleration <-Z (cos1/r1^2 + cos2/r2^2)> - 2 Ez
   double dz = 0.0;
   double acc_nuc = 0.0;
@@ -2003,6 +2032,9 @@ Qprop2eResult Qprop2eSolver::run_real_time(std::size_t explicit_steps,
   res.final_exch_residual = m_fin.exch_residual;
   res.max_unitarity_drift = std::max(max_drift, std::abs(1.0 - res.final_norm));
   res.final_s_lin = m_fin.s_lin;
+  res.final_p_bb = m_fin.p_bb;
+  res.final_p_bi = m_fin.p_bi;
+  res.final_p_ii = m_fin.p_ii;
 
   if (!cfg_.save_ckpt_path.empty() && !res.stopped_early) {
     CheckpointMeta meta;

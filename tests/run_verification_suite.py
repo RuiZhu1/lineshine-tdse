@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Comprehensive Automated Verification Suite (Tests 1-10) for Phase 1 (qprop1e) and Phase 2 (qprop2e, tdse2e_1d1d)."""
+"""Comprehensive Automated Verification Suite (Tests 1-11) for Phase 1 (qprop1e) and Phase 2 (qprop2e, tdse2e_1d1d, tdse1e_qed)."""
 
 from __future__ import annotations
 
@@ -591,6 +591,101 @@ def test_10_2e_checkpoint_restart_and_basis_expansion() -> dict:
     }
 
 
+def test_11_option_ab_screened_sae_and_matter_light_qed() -> dict:
+    print("\n=== Test 11: Option A+B Hartree-Screened SAE, 2e Schmidt/Partition & Matter-Light QED ===", flush=True)
+    with tempfile.TemporaryDirectory() as tmpdir:
+        tmp = Path(tmpdir)
+
+        # 1. Hartree-screened SAE potential calibration to He I_p1 = 0.90362834 a.u.
+        sae_cal = run_json_cmd([
+            str(BIN / "tdse2e_1d1d"),
+            "--Nx", "401", "--dx", "0.25", "--a2", "0.50",
+            "--sae-screened", "--sae-target-ip", "0.90362834", "--E0", "0.0", "--imag-steps", "800",
+        ], "sae_screened_calibration")
+        sae_ip_err = abs(sae_cal["imag_final_energy"] - (-0.90362834))
+        assert sae_ip_err < 1e-7, f"Screened SAE calibration error too large: {sae_ip_err}"
+        assert 0.5 < sae_cal["sae_sigma"] < 1.0, f"Unexpected sae_sigma: {sae_cal['sae_sigma']}"
+
+        # 2. 2e spatial partition (P_BB + P_BI + P_II == norm) & Von Neumann entanglement growth
+        e2_run = run_json_cmd([
+            str(BIN / "tdse2e_1d1d"),
+            "--Nx", "121", "--dx", "0.30", "--a2", "0.50", "--b2", "0.328",
+            "--imag-width", "8.0", "--omega", "0.08", "--E0", "0.14",
+            "--cycles", "3", "--ramp", "1", "--dt", "0.05",
+            "--imag-steps", "400", "--imag-dt", "0.04", "--threads", "8",
+            "--core-radius", "5.0",
+        ], "2e_schmidt_and_partition")
+        part_sum = e2_run["final_p_bb"] + e2_run["final_p_bi"] + e2_run["final_p_ii"]
+        part_err = abs(part_sum - e2_run["final_norm"])
+        assert part_err < 1e-12, f"2e partition mismatch vs norm: {part_err}"
+        assert e2_run["final_s_vn"] > e2_run["gs_s_vn"] > 0.0
+
+        # 3a. tdse1e_qed unitarity & OpenMP vs serial exactness (no absorber)
+        qed_omp = run_json_cmd([
+            str(BIN / "tdse1e_qed"),
+            "--Nx", "201", "--dx", "0.25", "--Nph", "16", "--atom", "he_sae",
+            "--imag-width", "0.0", "--omega", "0.05695", "--E0", "0.08",
+            "--cycles", "2", "--harm-order", "5", "--g-coup", "0.015", "--threads", "8",
+        ], "qed_unitarity_omp8")
+        qed_ser = run_json_cmd([
+            str(BIN / "tdse1e_qed"),
+            "--Nx", "201", "--dx", "0.25", "--Nph", "16", "--atom", "he_sae",
+            "--imag-width", "0.0", "--omega", "0.05695", "--E0", "0.08",
+            "--cycles", "2", "--harm-order", "5", "--g-coup", "0.015", "--threads", "1",
+        ], "qed_unitarity_serial")
+        unitarity_err = abs(1.0 - qed_omp["final_norm"])
+        omp_n_diff = abs(qed_omp["final_mean_n"] - qed_ser["final_mean_n"])
+        omp_svn_diff = abs(qed_omp["final_s_vn_ml"] - qed_ser["final_s_vn_ml"])
+        assert unitarity_err < 1e-12, f"QED unitarity error: {unitarity_err}"
+        assert omp_n_diff < 1e-14 and omp_svn_diff < 1e-14
+
+        # 3b. Zero-coupling squeezed vacuum invariance check
+        qed_sq0 = run_json_cmd([
+            str(BIN / "tdse1e_qed"),
+            "--Nx", "201", "--dx", "0.25", "--Nph", "32", "--atom", "he_sae",
+            "--imag-width", "0.0", "--omega", "0.05695", "--E0", "0.08",
+            "--cycles", "2", "--harm-order", "7", "--g-coup", "0.0",
+            "--photon-init", "squeezed", "--squeeze-r", "0.5", "--threads", "4",
+        ], "qed_zero_coup_squeezed")
+        sq_target_n = math.sinh(0.5) ** 2
+        assert qed_sq0["final_s_lin_ml"] < 1e-14
+        assert abs(qed_sq0["final_mean_n"] - sq_target_n) < 1e-4
+
+        # 3c. Coupled HHG + heralded ground-recombined Wigner negativity check
+        wig_csv = tmp / "wigner_test.csv"
+        qed_her = run_json_cmd([
+            str(BIN / "tdse1e_qed"),
+            "--Nx", "301", "--dx", "0.25", "--Nph", "24", "--atom", "h1d",
+            "--imag-width", "12.0", "--omega", "0.05695419", "--E0", "0.060",
+            "--cycles", "4", "--ramp", "1", "--harm-order", "15", "--g-coup", "0.03",
+            "--threads", "8", "--wigner-state", "heralded_gs",
+            "--wigner-csv", str(wig_csv), "--wigner-grid", "61", "--wigner-lim", "3.5",
+        ], "qed_coupled_hhg_wigner")
+        wig_int_err = abs(qed_her["wigner_integral"] - 1.0)
+        assert qed_her["final_s_vn_ml"] > 1e-5, f"Weak ML entanglement: {qed_her['final_s_vn_ml']}"
+        assert wig_int_err < 5e-3, f"Wigner integral mismatch: {qed_her['wigner_integral']}"
+        assert qed_her["wigner_min"] < -0.05, f"Missing Wigner negativity: {qed_her['wigner_min']}"
+
+        print(f"  SAE Ip err={sae_ip_err:.2e} (sigma={sae_cal['sae_sigma']:.4f}), "
+              f"2e S_vN: {e2_run['gs_s_vn']:.4f}->{e2_run['final_s_vn']:.4f}, "
+              f"QED unitarity err={unitarity_err:.2e}, ML S_vN={qed_her['final_s_vn_ml']:.2e}, "
+              f"W_min={qed_her['wigner_min']:.4f}, int W={qed_her['wigner_integral']:.5f}")
+
+    return {
+        "passed": True,
+        "sae_screened_sigma": sae_cal["sae_sigma"],
+        "sae_screened_ip_err": sae_ip_err,
+        "two_e_partition_err": part_err,
+        "two_e_gs_s_vn": e2_run["gs_s_vn"],
+        "two_e_final_s_vn": e2_run["final_s_vn"],
+        "qed_unitarity_err": unitarity_err,
+        "qed_omp_mean_n_diff": omp_n_diff,
+        "qed_heralded_s_vn_ml": qed_her["final_s_vn_ml"],
+        "qed_wigner_min": qed_her["wigner_min"],
+        "qed_wigner_integral": qed_her["wigner_integral"],
+    }
+
+
 def main() -> int:
     summary = {
         "test_1": test_1_1e_h1s_ground_state(),
@@ -603,12 +698,13 @@ def main() -> int:
         "test_8": test_8_1d1d_correlated_he_vs_sae_hhg(),
         "test_9": test_9_2e_low_mem_vee_and_mpi_exactness(),
         "test_10": test_10_2e_checkpoint_restart_and_basis_expansion(),
+        "test_11": test_11_option_ab_screened_sae_and_matter_light_qed(),
     }
     all_ok = all(v["passed"] for v in summary.values())
     summary["all_passed"] = all_ok
     out_file = RES / "verification_summary.json"
     out_file.write_text(json.dumps(summary, indent=2), encoding="utf-8")
-    print(f"\nALL 10 VERIFICATION TESTS PASSED: {all_ok} -> saved {out_file}")
+    print(f"\nALL 11 VERIFICATION TESTS PASSED: {all_ok} -> saved {out_file}")
     return 0 if all_ok else 1
 
 

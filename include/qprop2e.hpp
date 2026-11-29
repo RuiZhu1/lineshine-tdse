@@ -134,6 +134,7 @@ struct Qprop2eConfig {
   std::string save_ckpt_path;
   std::size_t ckpt_every = 0;
   double max_wall_sec = 0.0;
+  double core_radius = 5.0;
 };
 
 struct Qprop2eSample {
@@ -147,6 +148,9 @@ struct Qprop2eSample {
   double acc_z = 0.0;           // Ehrenfest <-Z(cos1/r1^2 + cos2/r2^2)> - 2*Ez(t)
   double purity = -1.0;         // Tr(rho_1^2) of single-electron RDM (-1 if skipped on sample)
   double s_lin = -1.0;          // 1 - Tr(rho_1^2) linear entanglement entropy (-1 if skipped)
+  double p_bb = 0.0;            // r1 <= Rc && r2 <= Rc
+  double p_bi = 0.0;            // single electron > Rc
+  double p_ii = 0.0;            // r1 > Rc && r2 > Rc
 };
 
 struct Qprop2eResult {
@@ -158,6 +162,9 @@ struct Qprop2eResult {
   double final_exch_residual = 0.0;
   double max_unitarity_drift = 0.0;
   double final_s_lin = 0.0;
+  double final_p_bb = 0.0;
+  double final_p_bi = 0.0;
+  double final_p_ii = 0.0;
   std::size_t real_steps = 0;
   std::size_t start_step = 0;
   std::size_t completed_steps = 0;
