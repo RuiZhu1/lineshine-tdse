@@ -403,18 +403,15 @@ inline double multipole_ck(int k, int l1, int m1, int l2, int m2) {
          wigner3j(l1, k, l2, 0, 0, 0) * wigner3j(l1, k, l2, -m1, q, m2);
 }
 
-/// Cyclic Jacobi eigensolver for small N x N real symmetric matrices (A = Q diag(evals) Q^T).
-/// Q columns are eigenvectors (row-major matrix: Q[i*n + col]).
-inline void jacobi_symmetric_eigen(int n, std::vector<double>& A,
-                                   std::vector<double>& evals,
-                                   std::vector<double>& Q,
-                                   int max_sweeps = 60) {
-  Q.assign(static_cast<std::size_t>(n) * n, 0.0);
+/// Allocation-free cyclic Jacobi eigensolver for small n x n real symmetric matrices (A = Q diag(evals) Q^T).
+/// A (n*n), evals (n), and Q (n*n) must be preallocated by the caller; A is overwritten in-place.
+inline void jacobi_symmetric_eigen_raw(int n, double* A, double* evals,
+                                       double* Q, int max_sweeps = 60) {
+  for (int i = 0; i < n * n; ++i) Q[i] = 0.0;
   for (int i = 0; i < n; ++i) Q[i * n + i] = 1.0;
 
   if (n <= 1) {
-    if (n == 1) evals = {A[0]};
-    else evals.clear();
+    if (n == 1) evals[0] = A[0];
     return;
   }
 
@@ -464,8 +461,61 @@ inline void jacobi_symmetric_eigen(int n, std::vector<double>& A,
     }
   }
 
-  evals.resize(n);
   for (int i = 0; i < n; ++i) evals[i] = A[i * n + i];
+}
+
+/// Cyclic Jacobi eigensolver for small N x N real symmetric matrices (A = Q diag(evals) Q^T).
+/// Q columns are eigenvectors (row-major matrix: Q[i*n + col]).
+inline void jacobi_symmetric_eigen(int n, std::vector<double>& A,
+                                   std::vector<double>& evals,
+                                   std::vector<double>& Q,
+                                   int max_sweeps = 60) {
+  if (n <= 0) {
+    evals.clear();
+    Q.clear();
+    return;
+  }
+  evals.resize(static_cast<std::size_t>(n));
+  Q.resize(static_cast<std::size_t>(n) * static_cast<std::size_t>(n));
+  jacobi_symmetric_eigen_raw(n, A.data(), evals.data(), Q.data(), max_sweeps);
+}
+
+/// Exact power series for Bessel J_m(R) on 0 <= R <= 1.0 (converges to < 1e-18 in <= 12 terms, zero cancellation).
+inline double bessel_j_unit(int m, double R) {
+  if (R == 0.0) return (m == 0) ? 1.0 : 0.0;
+  const double half_R = 0.5 * R;
+  double pref = 1.0;
+  for (int k = 1; k <= m; ++k) {
+    pref *= half_R / static_cast<double>(k);
+  }
+  const double z = -0.25 * R * R;
+  double term = 1.0;
+  double sum = 1.0;
+  for (int s = 1; s <= 12; ++s) {
+    term *= z / (static_cast<double>(s) * static_cast<double>(m + s));
+    sum += term;
+    if (std::abs(term) < 1e-18 * std::abs(sum)) break;
+  }
+  return pref * sum;
+}
+
+/// Exact power series for modified Bessel I_m(R) on 0 <= R <= 1.0 (positive terms only).
+inline double bessel_i_unit(int m, double R) {
+  if (R == 0.0) return (m == 0) ? 1.0 : 0.0;
+  const double half_R = 0.5 * R;
+  double pref = 1.0;
+  for (int k = 1; k <= m; ++k) {
+    pref *= half_R / static_cast<double>(k);
+  }
+  const double z = 0.25 * R * R;
+  double term = 1.0;
+  double sum = 1.0;
+  for (int s = 1; s <= 12; ++s) {
+    term *= z / (static_cast<double>(s) * static_cast<double>(m + s));
+    sum += term;
+    if (term < 1e-18 * sum) break;
+  }
+  return pref * sum;
 }
 
 } // namespace lineshine

@@ -18,9 +18,15 @@ bin/tdse2e_1d1d: src/tdse2e_1d1d.cpp include/numerov_linalg.hpp
 	@mkdir -p bin
 	$(CXX) $(CXXFLAGS) src/tdse2e_1d1d.cpp -o $@ -lm
 
-mpi: src/qprop1e_core.cpp src/main_1e.cpp include/qprop1e.hpp include/numerov_linalg.hpp
+mpi: bin/qprop1e_mpi bin/qprop2e_mpi
+
+bin/qprop1e_mpi: src/qprop1e_core.cpp src/main_1e.cpp include/qprop1e.hpp include/numerov_linalg.hpp
 	@mkdir -p bin
-	$(MPICXX) $(CXXFLAGS) -DUSE_MPI src/qprop1e_core.cpp src/main_1e.cpp -o bin/qprop1e_mpi -lm
+	$(MPICXX) $(CXXFLAGS) -DUSE_MPI src/qprop1e_core.cpp src/main_1e.cpp -o $@ -lm
+
+bin/qprop2e_mpi: src/qprop2e_core.cpp src/main_2e.cpp include/qprop2e.hpp include/numerov_linalg.hpp
+	@mkdir -p bin
+	$(MPICXX) $(CXXFLAGS) -DUSE_MPI src/qprop2e_core.cpp src/main_2e.cpp -o $@ -lm
 
 clean:
-	rm -rf bin/*.o bin/qprop1e bin/qprop2e bin/tdse2e_1d1d bin/qprop1e_mpi
+	rm -rf bin/*.o bin/qprop1e bin/qprop2e bin/tdse2e_1d1d bin/qprop1e_mpi bin/qprop2e_mpi

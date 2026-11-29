@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""Comprehensive Automated Verification Suite (Tests 1-8) for Phase 1 (qprop1e) and Phase 2 (qprop2e, tdse2e_1d1d)."""
+"""Comprehensive Automated Verification Suite (Tests 1-10) for Phase 1 (qprop1e) and Phase 2 (qprop2e, tdse2e_1d1d)."""
 
 from __future__ import annotations
 
 import csv
 import json
 import math
+import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -18,9 +20,13 @@ RES = ROOT / "results"
 RES.mkdir(parents=True, exist_ok=True)
 
 
-def run_json_cmd(cmd: list[str], name: str) -> dict:
+def run_json_cmd(cmd: list[str], name: str, extra_env: dict[str, str] | None = None) -> dict:
     print(f"[RUN] {name}: {' '.join(cmd)}", flush=True)
-    proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, check=True)
+    env = None
+    if extra_env:
+        env = os.environ.copy()
+        env.update(extra_env)
+    proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, check=True, env=env)
     try:
         return json.loads(proc.stdout)
     except json.JSONDecodeError as exc:
@@ -411,6 +417,180 @@ def test_8_1d1d_correlated_he_vs_sae_hhg() -> dict:
     }
 
 
+def test_9_2e_low_mem_vee_and_mpi_exactness() -> dict:
+    print("\n=== Test 9: 2e Low-Memory V_ee Engine, O(1) Aux Memory & Multi-Rank MPI Exactness ===", flush=True)
+    # 1. Compare low_mem V_ee + 4 distributed MPI slabs x 4 OpenMP threads against single-rank serial table V_ee
+    cmp = run_json_cmd([
+        str(BIN / "qprop2e"),
+        "--Nr", "70", "--dr", "0.18", "--Z", "2.0", "--S", "0", "--lmax", "2", "--Lmax", "2",
+        "--omega", "0.18", "--E0", "0.12", "--cycles", "4", "--dt", "0.04",
+        "--imag-steps", "400", "--imag-dt", "0.025", "--steps", "100",
+        "--threads", "4", "--emulate-mpi", "4", "--vee-mode", "low_mem", "--compare-vee-table",
+    ], "He_3d_lowmem_mpi4x4_vs_table_serial")
+    assert cmp["compare_max_abs_psi"] < 1e-13, f"Low-mem/MPI4 mismatch vs table: {cmp['compare_max_abs_psi']}"
+    assert cmp["final_exch_residual"] < 1e-13
+
+    # 2. Verify O(1)-in-Nr V_ee auxiliary memory invariance across an 8x increase in Nr (64x grid points)
+    mem_small = run_json_cmd([
+        str(BIN / "qprop2e"),
+        "--Nr", "60", "--dr", "0.15", "--lmax", "3", "--Lmax", "4", "--steps", "1", "--E0", "0.0",
+        "--vee-mode", "low_mem",
+    ], "vee_mem_Nr60")
+    mem_large = run_json_cmd([
+        str(BIN / "qprop2e"),
+        "--Nr", "480", "--dr", "0.15", "--lmax", "3", "--Lmax", "4", "--steps", "1", "--E0", "0.0",
+        "--vee-mode", "low_mem", "--threads", "12",
+    ], "vee_mem_Nr480")
+    assert mem_small["vee_aux_bytes"] == mem_large["vee_aux_bytes"], "low_mem vee_aux_bytes must be independent of Nr"
+    assert mem_large["vee_aux_bytes"] < 65536, f"Unexpectedly large vee_aux_bytes: {mem_large['vee_aux_bytes']}"
+
+    # 3. Compile & execute native -DUSE_MPI code paths across 4 forked OS processes with -Werror
+    with tempfile.TemporaryDirectory() as tmpdir:
+        tmp = Path(tmpdir)
+        mpi1_bin = tmp / "qprop1e_mpi_test"
+        mpi2_bin = tmp / "qprop2e_mpi_test"
+        cflags = [
+            "g++", "-std=c++17", "-O3", "-march=native", "-fcx-limited-range",
+            "-fopenmp", "-Wall", "-Wextra", "-Werror", "-DUSE_MPI",
+            f"-I{ROOT / 'tests' / 'mock_mpi'}", f"-I{ROOT / 'include'}",
+        ]
+        subprocess.run(cflags + [str(ROOT / "src/qprop1e_core.cpp"), str(ROOT / "src/main_1e.cpp"),
+                                 "-o", str(mpi1_bin), "-lm"], cwd=ROOT, check=True)
+        subprocess.run(cflags + [str(ROOT / "src/qprop2e_core.cpp"), str(ROOT / "src/main_2e.cpp"),
+                                 "-o", str(mpi2_bin), "-lm"], cwd=ROOT, check=True)
+
+        out_1e_mpi = run_json_cmd([
+            str(mpi1_bin), "--dim", "34", "--Nr", "400", "--L", "24", "--dr", "0.2", "--Z", "1.0",
+            "--pulse", "sin2", "--omega", "0.05695", "--E0", "0.05338", "--cycles", "2",
+            "--dt", "0.05", "--steps", "40", "--threads", "2", "--mpi-bench",
+        ], "native_mpi_1e_4proc", extra_env={"MOCK_MPI_NP": "4"})
+        assert out_1e_mpi["mpi_ranks"] == 4
+
+        out_2e_ref = run_json_cmd([
+            str(BIN / "qprop2e"),
+            "--Nr", "50", "--dr", "0.18", "--Z", "2.0", "--S", "0", "--lmax", "2", "--Lmax", "2",
+            "--omega", "0.18", "--E0", "0.12", "--cycles", "4", "--dt", "0.04",
+            "--imag-steps", "200", "--imag-dt", "0.025", "--steps", "80", "--threads", "4",
+        ], "native_mpi_2e_1proc_ref")
+        out_2e_mpi = run_json_cmd([
+            str(mpi2_bin),
+            "--Nr", "50", "--dr", "0.18", "--Z", "2.0", "--S", "0", "--lmax", "2", "--Lmax", "2",
+            "--omega", "0.18", "--E0", "0.12", "--cycles", "4", "--dt", "0.04",
+            "--imag-steps", "200", "--imag-dt", "0.025", "--steps", "80", "--threads", "2",
+        ], "native_mpi_2e_4proc", extra_env={"MOCK_MPI_NP": "4"})
+
+        mpi_e_diff = abs(out_2e_mpi["final_energy"] - out_2e_ref["final_energy"])
+        mpi_slin_diff = abs(out_2e_mpi["final_s_lin"] - out_2e_ref["final_s_lin"])
+        print(f"  low_mem+MPI4 vs table max|dpsi|={cmp['compare_max_abs_psi']:.2e}, "
+              f"vee_aux_bytes(Nr=480, 28ch)={mem_large['vee_aux_bytes']} B, "
+              f"4-proc forked MPI |dE|={mpi_e_diff:.2e}, |dS_lin|={mpi_slin_diff:.2e}")
+        assert mpi_e_diff < 1e-13
+        assert mpi_slin_diff < 1e-13
+
+    return {
+        "passed": True,
+        "lowmem_mpi4_vs_table_max_abs_psi": cmp["compare_max_abs_psi"],
+        "vee_aux_bytes_nr480_lmax3_Lmax4": mem_large["vee_aux_bytes"],
+        "forked_4proc_mpi_energy_diff": mpi_e_diff,
+        "forked_4proc_mpi_slin_diff": mpi_slin_diff,
+    }
+
+
+def test_10_2e_checkpoint_restart_and_basis_expansion() -> dict:
+    print("\n=== Test 10: 2e Atomic MPI-IO Checkpoint/Restart (4->3 Ranks) & Basis Expansion ===", flush=True)
+    with tempfile.TemporaryDirectory() as tmpdir:
+        tmp = Path(tmpdir)
+        mpi2_bin = tmp / "qprop2e_mpi_test"
+        subprocess.run([
+            "g++", "-std=c++17", "-O3", "-march=native", "-fcx-limited-range",
+            "-fopenmp", "-Wall", "-Wextra", "-Werror", "-DUSE_MPI",
+            f"-I{ROOT / 'tests' / 'mock_mpi'}", f"-I{ROOT / 'include'}",
+            str(ROOT / "src/qprop2e_core.cpp"), str(ROOT / "src/main_2e.cpp"),
+            "-o", str(mpi2_bin), "-lm",
+        ], cwd=ROOT, check=True)
+
+        ref_csv = tmp / "ref_full.csv"
+        rs_csv = tmp / "restart_merged.csv"
+        ckpt_rt = tmp / "mid_pulse.ckpt"
+
+        # Uninterrupted 120-step reference
+        ref = run_json_cmd([
+            str(BIN / "qprop2e"),
+            "--Nr", "50", "--dr", "0.18", "--Z", "2.0", "--S", "0", "--lmax", "2", "--Lmax", "2",
+            "--omega", "0.18", "--E0", "0.12", "--cycles", "4", "--dt", "0.04",
+            "--imag-steps", "200", "--imag-dt", "0.025", "--steps", "120", "--threads", "4",
+            "--trace-csv", str(ref_csv), "--sample-every", "4",
+        ], "ckpt_ref_uninterrupted_120")
+
+        # Part 1: 4 MPI processes run to step 60 and write MPI-IO checkpoint
+        run_json_cmd([
+            str(mpi2_bin),
+            "--Nr", "50", "--dr", "0.18", "--Z", "2.0", "--S", "0", "--lmax", "2", "--Lmax", "2",
+            "--omega", "0.18", "--E0", "0.12", "--cycles", "4", "--dt", "0.04",
+            "--imag-steps", "200", "--imag-dt", "0.025", "--steps", "60", "--threads", "2",
+            "--save-ckpt", str(ckpt_rt), "--ckpt-every", "30",
+            "--trace-csv", str(rs_csv), "--sample-every", "4",
+        ], "ckpt_part1_4proc_step60", extra_env={"MOCK_MPI_NP": "4"})
+
+        # Part 2: 3 MPI processes (re-partitioned slabs!) resume from step 60 -> 120
+        resumed = run_json_cmd([
+            str(mpi2_bin),
+            "--Nr", "50", "--dr", "0.18", "--Z", "2.0", "--S", "0", "--lmax", "2", "--Lmax", "2",
+            "--omega", "0.18", "--E0", "0.12", "--cycles", "4", "--dt", "0.04",
+            "--steps", "120", "--threads", "2",
+            "--load-ckpt", str(ckpt_rt), "--save-ckpt", str(ckpt_rt),
+            "--trace-csv", str(rs_csv), "--sample-every", "4",
+        ], "ckpt_part2_3proc_step60_to_120", extra_env={"MOCK_MPI_NP": "3"})
+
+        assert resumed["start_step"] == 60 and resumed["completed_steps"] == 120
+        e_diff = abs(resumed["final_energy"] - ref["final_energy"])
+        slin_diff = abs(resumed["final_s_lin"] - ref["final_s_lin"])
+
+        d_ref = np.genfromtxt(ref_csv, delimiter=",", names=True)
+        d_rs = np.genfromtxt(rs_csv, delimiter=",", names=True)
+        assert len(d_ref["t"]) == len(d_rs["t"]), f"CSV row count mismatch: {len(d_rs['t'])} vs {len(d_ref['t'])}"
+        max_acc_diff = float(np.max(np.abs(d_rs["acc_z"] - d_ref["acc_z"])))
+        max_pinit_diff = float(np.max(np.abs(d_rs["p_init"] - d_ref["p_init"])))
+
+        # Ground-state basis expansion test: save Lmax=0 (3 ch) -> load into Lmax=3 (15 ch)
+        ckpt_gs = tmp / "he_gs_L0.ckpt"
+        gs_run = run_json_cmd([
+            str(BIN / "qprop2e"),
+            "--Nr", "50", "--dr", "0.18", "--Z", "2.0", "--S", "0", "--lmax", "2", "--Lmax", "0",
+            "--imag-steps", "300", "--imag-dt", "0.02", "--threads", "4",
+            "--save-ckpt", str(ckpt_gs),
+        ], "ckpt_gs_L0_save")
+        exp_run = run_json_cmd([
+            str(BIN / "qprop2e"),
+            "--Nr", "50", "--dr", "0.18", "--Z", "2.0", "--S", "0", "--lmax", "2", "--Lmax", "3",
+            "--omega", "0.18", "--E0", "0.12", "--cycles", "2", "--dt", "0.04",
+            "--steps", "40", "--threads", "4", "--emulate-mpi", "3",
+            "--load-ckpt", str(ckpt_gs),
+        ], "ckpt_gs_expand_to_L3")
+        gs_expand_e_diff = abs(exp_run["imag_final_energy"] - gs_run["imag_final_energy"])
+
+        print(f"  4->3 rank restart |dE|={e_diff:.2e}, |dS_lin|={slin_diff:.2e}, "
+              f"trace max|d_acc|={max_acc_diff:.2e}, max|d_pinit|={max_pinit_diff:.2e}, "
+              f"L0->L3 basis expand |dE0|={gs_expand_e_diff:.2e} (n_chan: {gs_run['n_chan']}->{exp_run['n_chan']})")
+        assert e_diff < 1e-13
+        assert slin_diff < 1e-13
+        assert max_acc_diff < 1e-13
+        assert max_pinit_diff < 1e-13
+        assert gs_expand_e_diff < 1e-14
+        assert exp_run["final_exch_residual"] < 1e-13
+
+    return {
+        "passed": True,
+        "restart_4to3_ranks_energy_diff": e_diff,
+        "restart_4to3_ranks_slin_diff": slin_diff,
+        "restart_trace_max_acc_diff": max_acc_diff,
+        "restart_trace_max_pinit_diff": max_pinit_diff,
+        "basis_expansion_n_chan_from": gs_run["n_chan"],
+        "basis_expansion_n_chan_to": exp_run["n_chan"],
+        "basis_expansion_gs_energy_diff": gs_expand_e_diff,
+    }
+
+
 def main() -> int:
     summary = {
         "test_1": test_1_1e_h1s_ground_state(),
@@ -421,12 +601,14 @@ def main() -> int:
         "test_6": test_6_2e_helium_partial_wave_convergence(),
         "test_7": test_7_2e_3d_realtime_and_parallel(),
         "test_8": test_8_1d1d_correlated_he_vs_sae_hhg(),
+        "test_9": test_9_2e_low_mem_vee_and_mpi_exactness(),
+        "test_10": test_10_2e_checkpoint_restart_and_basis_expansion(),
     }
     all_ok = all(v["passed"] for v in summary.values())
     summary["all_passed"] = all_ok
     out_file = RES / "verification_summary.json"
     out_file.write_text(json.dumps(summary, indent=2), encoding="utf-8")
-    print(f"\nALL 8 VERIFICATION TESTS PASSED: {all_ok} -> saved {out_file}")
+    print(f"\nALL 10 VERIFICATION TESTS PASSED: {all_ok} -> saved {out_file}")
     return 0 if all_ok else 1
 
 

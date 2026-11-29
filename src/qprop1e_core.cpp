@@ -1034,8 +1034,12 @@ double run_parity_split_34_mpi(const Qprop1eConfig& cfg, std::size_t total_steps
     c_lm0[l] = std::sqrt(((ld + 1.0) * (ld + 1.0) - m2) / ((2.0 * ld + 1.0) * (2.0 * ld + 3.0)));
   }
 
-  Qprop1eSolver field_eval(cfg);
-  auto& pool = scr_pool_;
+  Qprop1eConfig fe_cfg = cfg;
+  fe_cfg.Nr = 1;
+  fe_cfg.L = 1;
+  Qprop1eSolver field_eval(fe_cfg);
+  std::vector<TridiagScratch> pool(static_cast<std::size_t>(nthreads));
+  for (auto& s : pool) s.ensure(Nr);
   std::vector<cplx> halo_right(Nr);
 
   MPI_Barrier(comm);

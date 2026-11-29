@@ -31,10 +31,11 @@ mkdir -p bin
 "$CXX_BIN" $CXXFLAGS src/tdse2e_1d1d.cpp -o bin/tdse2e_1d1d -lm
 
 if command -v "$MPICXX_BIN" >/dev/null 2>&1; then
-  echo "[lineshine_build] Building hybrid MPI+OpenMP target with $MPICXX_BIN"
+  echo "[lineshine_build] Building hybrid MPI+OpenMP targets (qprop1e_mpi, qprop2e_mpi) with $MPICXX_BIN"
   "$MPICXX_BIN" $CXXFLAGS -DUSE_MPI src/qprop1e_core.cpp src/main_1e.cpp -o bin/qprop1e_mpi -lm
+  "$MPICXX_BIN" $CXXFLAGS -DUSE_MPI src/qprop2e_core.cpp src/main_2e.cpp -o bin/qprop2e_mpi -lm
 else
-  echo "[lineshine_build] mpicxx not found; skipping bin/qprop1e_mpi (OpenMP binaries built cleanly)"
+  echo "[lineshine_build] mpicxx not found; skipping MPI targets (OpenMP binaries built cleanly)"
 fi
 
 echo "[lineshine_build] Build complete:"

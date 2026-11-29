@@ -7,4 +7,6 @@ __pycache__/
 .pytest_cache/
 *.pyc
 *.tmp
+*.ckpt
+checkpoints/
 lineshine_logs/
