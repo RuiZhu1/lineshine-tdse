@@ -1,0 +1,10 @@
+bin/
+build/
+*.o
+*.a
+*.so
+__pycache__/
+.pytest_cache/
+*.pyc
+*.tmp
+lineshine_logs/

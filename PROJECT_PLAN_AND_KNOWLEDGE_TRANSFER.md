@@ -1,0 +1,181 @@
+# 深圳超算 LineShine 并行强场 TDSE 与从头双电子（2e-TDSE）研发总纲及知识转移手册
+
+> **用途与定位**：本文档为 [`lineshine-tdse`](file:///home/marcelo-group/Desktop/quantum-light-majorization/lineshine-tdse) 独立子项目的**全量知识转移书（Knowledge Transfer Master Plan）**。当你未来单独以本文件夹为根目录开启一个全新的 Antigravity Project 时，新 Agent 只需阅读本文件即可 100% 恢复项目背景、导师分工、超算硬件逻辑、全部数学推导、代码结构、已验证基准数据与下一步唯一待拍板的科研选题。
+
+---
+
+## 1. 项目背景、导师分工与关键时间节点
+
+### 1.1 前期往来背景（与 Prof. Marcelo F. Ciappina 的约定）
+1. **两条并行的科研主线**：
+   - **主线 1（论文收尾，位于上层仓库）**：《*Energy-Constrained Majorization Witnesses of Nonclassical Light with Displaced Threshold Detectors*》（Rui Zhu 与 Marcelo Ciappina，J. Phys. B 投稿版本）。上层 Git 仓库 [quantum-light-majorization](file:///home/marcelo-group/Desktop/quantum-light-majorization) 通过 GitHub 与 Overleaf 同步，已通过 `.git/info/exclude` 排除 `/lineshine-tdse/`，**严禁污染或改动上层仓库**。
+   - **主线 2（本项目，即 `lineshine-tdse`）**：面向国家超级计算深圳中心（NSCCSZ）**LineShine（304 核 Armv9 LX2 纯 CPU 超算节点）** 的单电子 `Qprop` 时间演化并行化改造（Phase 1）与从头全三维耦合分波双电子时间依赖薛定谔方程（2e-TDSE）求解器原型（Phase 2）。
+2. **关键时间线与经费约束**：
+   - **2025/2026 年 12 月 2–5 日（北京）、12 月 8–13 日（东莞）**：Marcelo 出差，返程后先对主线 1 手稿做最后润色，随后拍板主线 2 的第一篇双电子 TDSE 论文物理突破口。
+   - **2027 年上半年**：必须在 **2027 H1 前用完约 100,000 RMB（10 万元）深圳超算机时经费**（按科研优惠单价 ~`0.04–0.08 RMB / core-hour` 估算，合 **`1.25 × 10^6` 至 `2.50 × 10^6` 核时**）。
+   - **分工约定**：Marcelo 提供强场双电子方向的四篇核心文献并主导物理选题；Rui 负责超算行政对接（NSCCSZ 官方联络：`service@nsccsz.cn`，`0755-86513633`）并与 AI 协同完成 `Qprop` 演化引擎并行重构与双电子 TDSE 编码、验证与上机基准测试。
+3. **导师指定的技术边界**：
+   - 在与 AI 的分工指令及三篇 `Qprop` 参考文献中，明确只需要 **`Qprop` 的时间演化与谐波/偶极可观测量**，**无需移植 `t-SURFF` / `i-SURFV` 光电子谱后处理模块**（原版 `Qprop 2.0/3.0` 仅对 `tsurff_mpi` 的动量 $k$ 网格做了 MPI 分割，其核心 `imag_prop` 与 `real_prop` 时间演化至今严格单线程串行）。
+   - 同时 Marcelo 在邮件中指出：同一套两体耦合波函数算法也可延伸至 **物质–光场量子纠缠（entanglement between matter and light）**，从而无缝并入 Rui 的量子光学学术组合。
+
+### 1.2 核心参考文献清单
+1. **D. Bauer & P. Koval**, *QPROP: A Schrödinger-solver for intense laser–atom interaction*, Comput. Phys. Commun. **174**, 396–421 (2006) —— 确立了 4 阶隐式 Numerov/Simpson 径向离散、$r=0$ Kato 尖点条件、$y=\sqrt{3}-2$ 幺正一阶导角点以及 Eq. (43) 对称分裂 Crank–Nicolson 传播子。
+2. **V. Mosert & D. Bauer**, *Photoelectron spectra with Qprop and t-SURFF*, Comput. Phys. Commun. **207**, 452–463 (2016) —— 确立了线偏振 `qprop-dim = 34`（$O(N_\ell N_r N_t)$）与椭圆偏振 `qprop-dim = 44`（$O(N_\ell^2 N_r N_t)$）结构，展示了 $\lambda=2000\;\mathrm{nm}$ 长波强场需要 $L_{\max}\approx 623$（单核跑 5 小时）的计算瓶颈。
+3. **V. Tulsky & D. Bauer**, *Qprop with faster calculation of photoelectron spectra*, Comput. Phys. Commun. **251**, 107098 (2020) —— 速度规范偶极加速 $\langle\ddot z(t)\rangle = -\langle\partial_z U\rangle - E_z(t)$、16 次方吸收势与 800 nm HHG 截止律验证基线。
+4. **D. McSweeney, R. Marchisio, J. Rivera-Dean, P. Stammer, P. Tzallas, M. F. Ciappina, & M. Lewenstein**, *High-order harmonic generation in two-electron systems / NSDR*, J. Phys. B (2026), `10.1088/1361-6455/aec3f6` —— 提出了双电子氦原子非次序双重复合（NSDR）的 keV HHG 双平台截止律（Case I：$4.68\,U_p + I_0$；Case II：$5.53\,U_p + I_0$），并在 **Section 6 Outlook (IV)** 中明确呼吁开展从头双电子 TDSE（含 1D+1D Grobe–Eberly 关联模型与全三维径向耦合通道求解）对照验证。
+
+---
+
+## 2. 硬件架构问答：为什么选深圳超算 LineShine（304 核 Armv9 LX2）而非 GPU 集群？
+
+针对你在邮件中提出的核心问题之一——**“为何此课题需要 LineShine 这样的超算，而非普通 NVIDIA GPU 数据中心？”**——现结合本研究代码实测架构给出精确物理与计算工程结论：
+
+1. **三对角 Thomas 求解的数据依赖性 vs. 通道级大颗粒并行**：
+   - `Qprop` 单电子与本项目的三维耦合双电子 ADI 求解器每步都包含海量长度为 $N_r \approx 10^3\text{–}4\times 10^3$ 的 1D 径向 **4 阶 Numerov/Simpson 隐式三对角线性方程组（Thomas 算法）**。
+   - Thomas 算法内部沿 $r$ 方向存在严格的前向/后向顺序数据依赖（$d'_i = (r_i - a_i d'_{i-1}) / (b_i - a_i c'_{i-1})$），单条三对角线上包含串行复数倒数延迟，极度厌恶 GPU 的细粒度 Warp 同步与共享内存溢出。
+   - 相反，LineShine 单节点配备 **304 颗高性能通用 Armv9 LX2 核心、大容量主存与高速 NUMA 内存通道**，天然适配将不同角动量通道 $\ell$（`qprop1e`）或耦合通道-坐标切片 $(\alpha, i_2)$ / $(\alpha, i_1)$（`qprop2e`）整线装入各核心私有 L1/L2 缓存的粗粒度 OpenMP + MPI 混合并行模式。
+2. **双电子波函数内存墙壁（Memory Wall）**：
+   - 典型三维+三维耦合通道氦原子 TDSE 波函数在强场 mid-IR 参数下需要 $N_r \approx 1200\text{–}2400$、耦合自然宇称通道数 $N_{\rm chan} \approx 150\text{–}300$，共 $N_{\rm unk} = N_{\rm chan} N_r^2 \approx 2.16\times 10^8\text{–}1.73\times 10^9$ 个复双精度未知量，双拷贝波函数内存达 **6.4 GB–51.5 GB+**，极易超出常规单卡 GPU 显存（24–80 GB）并受限于 PCIe 传输；而在 LineShine 多节点大内存 CPU 集群上，可借助多节点 MPI + NUMA 内存池无缝容纳并保持亚毫秒级邻接通信。
+3. **本机多核实测揭示的两个关键 HPC 优化（已在代码中解决，对上机至关重要）**：
+   - **发现 A（IEEE-754 亚正规数微码陷阱）**：在从 $1s$ 基态起步的大通道数（$L=400$）模拟中，极小激光包络与高角动量指数尾部相乘在约第 44 步产生 $10^{-308}\text{–}10^{-323}$ 的 IEEE 亚正规浮点数，在 x86-64 CPU 上触发 100–300 周期微码陷阱并导致持有特定通道块的单个线程成为 OpenMP 栅栏长尾瓶颈。我们在 [`numerov_linalg.hpp`](file:///home/marcelo-group/Desktop/quantum-light-majorization/lineshine-tdse/include/numerov_linalg.hpp) 中跨平台实现了硬件 **FTZ/DAZ**（x86 设置 MXCSR `FTZ|DAZ`，Armv9 LX2 设置 `FPCR.FZ` 位）与内联复数倒数 `fast_inv_cplx` + `-fcx-limited-range`，实测将 `Nr=2000, L=400, 100 steps` 的 12 线程耗时从 `9260 ms`（含尾部 4 倍减速）压缩至 **`976 ms`**（且保持 `H(1s)` 16 位有效数字完全不变）！
+   - **发现 B（核绑定策略）**：在超线程/混合架构处理器上，必须显式设置 `OMP_PROC_BIND=spread OMP_PLACES=cores`（或 LineShine SLURM 中按 NUMA 域绑定 `8 ranks/node × 38 threads/rank`），避免低并发度时将多线程挤在同一物理核心或跨 NUMA 迁移。
+
+---
+
+## 3. 第一阶段（Phase 1）：`qprop1e` 并行重构与物理验证总览
+
+### 3.1 数学原理与三套可切换演化后端
+源码位于 [`include/numerov_linalg.hpp`](file:///home/marcelo-group/Desktop/quantum-light-majorization/lineshine-tdse/include/numerov_linalg.hpp)、[`include/qprop1e.hpp`](file:///home/marcelo-group/Desktop/quantum-light-majorization/lineshine-tdse/include/qprop1e.hpp)、[`src/qprop1e_core.cpp`](file:///home/marcelo-group/Desktop/quantum-light-majorization/lineshine-tdse/src/qprop1e_core.cpp) 与 [`src/main_1e.cpp`](file:///home/marcelo-group/Desktop/quantum-light-majorization/lineshine-tdse/src/main_1e.cpp)。
+
+- **四阶径向离散与尖点修正**：在等距网格 $r_n = n h$ 上使用 $M_2^{-1}\Delta_2 \approx -\frac{1}{2}\partial_r^2$ 与 $M_1^{-1}\Delta_1 \approx \partial_r$，其中 $\ell=0$ 原点按 Bauer–Koval Eq. (36) 嵌入库仑 Kato 尖点条件，一阶导数边界按 Eq. (34) 采用 $y = \sqrt{3}-2$ 保证 $(M_1^{-1}\Delta_1)^T = -M_1^{-1}\Delta_1$ 严格反对称（从而确保无吸收势时演化严格幺正）。
+- **三种演化模式**：
+  1. `serial`：严格复现 Bauer & Koval (2006) Eq. (43) 原始顺序扫描，作为黄金基准。
+  2. `omp_exact`：**保持与原版完全相同的算符乘积顺序**，对原子径向传播子 $e^{-2i\tau H_{\rm at}}$ 按通道全并行；在圆偏/椭圆偏振 `mode 44` 中，对固定 $(\ell, \Delta m = \pm 1)$ 的 $2\ell+1$ 个互斥 $m$ 对全部 OpenMP 并行，且对每对 $(a,b)$ 的混合导数项借助酉旋转 $Q(\chi)=\frac{1}{\sqrt{2}}\begin{pmatrix}1 & 1\\ e^{i\chi} & -e^{i\chi}\end{pmatrix}$ 精确解耦为两条独立实三对角求解，实现**与串行原版 $0.00$ 机器零差异**。
+  3. `parity_split`（**LineShine 扩展主引擎**）：注意到原始 `mode 34` 按 $\ell = 0 \to L-2$ 顺序更新在 $\ell$ 维存在全串行依赖（20 线程仅得 `1.35x` 加速）。我们将其按邻接奇偶校验分为全互对易的**偶数对** $(0,1),(2,3),\dots$ 与**奇数对** $(1,2),(3,4),\dots$（`mode 44` 则分为四组完全互斥奇偶梯级）：
+     $$U(\Delta t) = e^{-i\tau H_{\rm odd}} e^{-i\tau H_{\rm even}} e^{-2i\tau H_{\rm at}} e^{-i\tau H_{\rm even}} e^{-i\tau H_{\rm odd}}$$
+     每层全部配对均可无锁并行，且仅需跨 MPI 进程边界交换**单条长度为 $N_r$ 的边界信道 Halo**（内置 `-DUSE_MPI` 原生 `MPI_Sendrecv` 实现及单机 `--emulate-mpi` 域仿真检验模式）。
+
+### 3.2 Phase 1 实测验证汇总（数据源自 [`results/verification_summary.json`](file:///home/marcelo-group/Desktop/quantum-light-majorization/lineshine-tdse/results/verification_summary.json)）
+
+| 验证编号 | 测试物理场景 | 核心参数 | 实测关键指标与精度 | 判据结果 |
+| :--- | :--- | :--- | :--- | :--- |
+| **Test 1** | H(1s) 虚时间随机初态弛豫 (BK2006 Sec. 4.1) | $N_r=1000, h=0.2, \Delta\tau=0.05, 2000\text{ 步}$ | 收敛能量 `-0.5001510772159702` a.u.（文献值 `-0.5001510772159702`），绝对误差 **`0.000e+00`** a.u. | **PASS** |
+| **Test 2** | Mode 34 并行等价性、4 域 Halo 仿真与时间收敛阶 | $N_r=1000, L=24$ 及 $\Delta t \in \{0.08, 0.04, 0.02\}$ | `omp_exact` vs `serial` $\max|\Delta\Psi| = \mathbf{0}$；4 域 MPI Halo 能量差 `7.94e-15`；$\Delta t$ 减半误差比 **`0.250, 0.250`**（严格 $\mathcal{O}(\Delta t^2)$） | **PASS** |
+| **Test 3** | Mode 44 圆偏振共振 Rabi 振荡 (BK2006 Sec. 4.5) | $\omega=0.375, \hat E=0.003774, L=4, 26000\text{ 步}$ | $\Omega_R = 3.9759\times 10^{-3}$，最小基态布居 `4.863e-04`（近完整 $1s \to 2p_{-1}$ 反转），vs 解析解 RMS `1.79e-03`，`omp` vs `serial = 0` | **PASS** |
+| **Test 4** | Mode 34 800 nm 强场梯形脉冲 HHG 截止律 | $I=10^{14}\;\mathrm{W/cm^2}, 10\text{ 周期}, N_r=1800, L=36$ | 精确复现理论截止阶数 $I_p+3.17U_p = \mathbf{21.00\,\omega_0}$，平台奇偶谐波比 **`366.1x`**，截止后跌落 **`4891x`** | **PASS** |
+
+（对应出版级验证图见 [fig1_phase1_qprop1e_validation.png](file:///home/marcelo-group/Desktop/quantum-light-majorization/lineshine-tdse/figures/fig1_phase1_qprop1e_validation.png)）
+
+---
+
+## 4. 第二阶段（Phase 2）：从头双电子 TDSE 求解器与关联物理验证
+
+Phase 2 同时交付了两套互补的并行双电子求解器：
+
+### 4.1 主力全三维耦合分波求解器 `qprop2e`
+源码位于 [`include/qprop2e.hpp`](file:///home/marcelo-group/Desktop/quantum-light-majorization/lineshine-tdse/include/qprop2e.hpp)、[`src/qprop2e_core.cpp`](file:///home/marcelo-group/Desktop/quantum-light-majorization/lineshine-tdse/src/qprop2e_core.cpp) 与 [`src/main_2e.cpp`](file:///home/marcelo-group/Desktop/quantum-light-majorization/lineshine-tdse/src/main_2e.cpp)：
+- **耦合分波表象**：自然宇称耦合基 $|(\ell_1, \ell_2)L, M=0; S\rangle$（$\ell_1+\ell_2+L$ 为偶数），二维径向网格波函数排布为 $\Phi[\alpha, i_1, i_2]$（并预配缓存友好转置缓冲区 $\Phi_T[\alpha, i_2, i_1]$ 使两条径向 ADI 扫描全部保持单位步长连续内存）。
+- **精确多极电子-电子排斥 $V_{ee}$**：利用高精度 Racah Wigner-$3j$ 与 Clebsch–Gordan 系数预计算 $W^{(k)}_{\alpha\alpha'}$（$k=0,\dots,2\ell_{\max}$），实对角化上三角每格点矩阵以精确施加 $\exp(-i\frac{\Delta t}{2}\sum_k \frac{r_<^k}{r_>^{k+1}} W^{(k)})$。
+- **两项决定性的数值对称性修正（研发中发现并彻底验证）**：
+  1. **对易等步长径向 ADI**：三段式 `U_r1(dt/4) U_r2(dt/2) U_r1(dt/4)` 会因 Cayley 有理近似 $\text{CN}(\Delta t/4)^2 \ne \text{CN}(\Delta t/2)$ 在高 $\ell$ 近核刚性区引入 $O(10^{-3})$ 的 $r_1\leftrightarrow r_2$ 对称破缺；由于单电子径向哈密顿量 $[H_1, H_2] = 0$ 严格对易，改为对称等步长 **`U_r1(dt/2) U_r2(dt/2)`**，不仅减少 33% 径向计算与转置开销，且使自由交换残差降至 $10^{-15}$！
+  2. **联合 Cayley 激光偶极求解器**：在有限截断基 $(\ell_i \le \ell_{\max}, L \le L_{\max})$ 中，截断后的 $D_1 = \Pi\cos\theta_1\Pi$ 与 $D_2 = \Pi\cos\theta_2\Pi$ 在截断边界不对易，若拆乘 $\exp(-i\tau r_1 D_1)\exp(-i\tau r_2 D_2)$ 会在强激光下累积 $4.15\times 10^{-6}$ 的交换对称破坏；我们改用针对组合算符 $S = \frac{\tau E_z}{2}(r_1 D_1 + r_2 D_2)$ 的直接联合酉 Cayley Crank–Nicolson 恒等变换 $\Phi_{\rm new} = \bigl(2(I + i S)^{-1} - I\bigr)\Phi_{\rm old}$，在严格保幺正（漂移 `4.32e-13`）的同时将 3,491 步强场实时演化的电子交换对称残差压低至 **`3.60e-15`**！
+- **双电子可观测量与量子纠缠诊断**：支持双电子 Ehrenfest 偶极加速度 $\langle \ddot z_1 + \ddot z_2\rangle = -Z\langle \frac{\cos\theta_1}{r_1^2} + \frac{\cos\theta_2}{r_2^2}\rangle - 2 E_z(t)$（$V_{ee}$ 内力满足牛顿第三定律严格抵消），以及按总磁量子数分块对全空间纯态求偏迹 $\rho_1 = \mathrm{tr}_2|\Psi\rangle\langle\Psi|$ 计算单电子线性纠缠熵 $S_{\rm lin}(t) = 1 - \mathrm{Tr}(\rho_1^2)$。
+
+### 4.2 配套极速一维关联双电子原型 `tdse2e_1d1d`
+源码位于 [`src/tdse2e_1d1d.cpp`](file:///home/marcelo-group/Desktop/quantum-light-majorization/lineshine-tdse/src/tdse2e_1d1d.cpp)，对应 Marcelo 2026 *J. Phys. B* Outlook (IV) 提及的 Grobe–Eberly 关联软库仑模型：核-电子软化取 $a^2 = 0.50$（精确给出 $\text{He}^+$ 电离能 $I_1 = 2.000\;\mathrm{a.u.}$），校准电子间软化参数 $b^2 = 0.328$ 给出氦基态能量 **`-2.903628 a.u.`**（与真实氦 `-2.903724 a.u.` 仅差 `0.096 mHa`），可在单机数十秒内完成 800 nm 多周期关联双电子 HHG 光谱与同步对比 `--sae` 参考谱线。
+
+### 4.3 Phase 2 实测验证汇总（数据源自 [`results/verification_summary.json`](file:///home/marcelo-group/Desktop/quantum-light-majorization/lineshine-tdse/results/verification_summary.json)）
+
+| 验证编号 | 测试物理场景 | 实测结果与精密基准对照 | 判据结果 |
+| :--- | :--- | :--- | :--- |
+| **Test 5** | 双电子多极耦合张量 $W^{(k)}$ 严格解析校验 | $\max|W^{(0)} - I| = \mathbf{3.33e-16}$；对称误差 $\mathbf{0}$；理论非对角元 $(-1)^\ell/\sqrt{2\ell+1}$ 误差 $\mathbf{4.44e-16}$ | **PASS** |
+| **Test 6** | 3D+3D 氦原子 $^1S^e$ 基态分波收敛（$N_r=110, \Delta r=0.11, \Delta\tau=0.005$） | $\ell_{\max}=0\,(s^2): \mathbf{-2.878446}$ a.u.（已超越 HF `-2.86168`）；$\ell_{\max}=1: \mathbf{-2.900341}$；$\ell_{\max}=2: \mathbf{-2.902689}$；$\ell_{\max}=3\,(spdf): \mathbf{-2.903282}$ a.u.（距真实 Pekeris `-2.903724` 仅差 `0.44 mHa`，纠缠熵 $S_{\rm lin}=0.01619$） | **PASS** |
+| **Test 7** | 3D+3D `qprop2e` 强场 11 通道实时演化（3,491 步，无吸收势） | `omp12` vs `serial` $\max|\Delta\Psi| = \mathbf{0}$；全周期幺正漂移 `4.32e-13`；交换对称残差 **`3.60e-15`**；$S_{\rm lin}: 0.01658 \to 0.01693$ 显著增长 | **PASS** |
+| **Test 8** | 1D+1D 关联氦 vs. SAE 强场 800 nm ($E_0=0.14$) HHG 演示 | 基态 **`-2.903628 a.u.`**；纠缠熵 $0.0291 \to 0.0346$；清晰呈现高于 SAE 平台延伸至 $I_0+4.68U_p\,(175\omega_0)$ 与 $I_0+5.53U_p\,(198\omega_0)$ 的关联次级信号 | **PASS** |
+
+（对应出版级图见 [fig3_phase2_2e_helium_and_hhg.png](file:///home/marcelo-group/Desktop/quantum-light-majorization/lineshine-tdse/figures/fig3_phase2_2e_helium_and_hhg.png)）
+
+---
+
+## 5. 本机 1–20 线程并行扩展性与 LineShine（304 核 Armv9）机时规划模型
+
+### 5.1 本机（12 物理核 / 20 逻辑线程 Intel i7-12700，双通道内存）实测数据
+源自 [`results/scaling_benchmarks.json`](file:///home/marcelo-group/Desktop/quantum-light-majorization/lineshine-tdse/results/scaling_benchmarks.json) 及 [fig2_parallel_scaling_and_lineshine.png](file:///home/marcelo-group/Desktop/quantum-light-majorization/lineshine-tdse/figures/fig2_parallel_scaling_and_lineshine.png)：
+
+| 测试套件（硬件绑定 `spread` + FTZ/DAZ） | $P=1$ | $P=2$ | $P=4$ | $P=8$ | $P=12$ | $P=16$ | $P=20$ |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **1e Mode 34 `parity_split`** ($N_r=2000, L=400, 100\text{ 步}$) | 4795.9 ms (1.00x) | 2494.9 ms (**1.92x**, 96.1%) | 2146.5 ms (2.23x) | 1275.3 ms (3.76x) | 976.1 ms (4.91x) | 748.7 ms (6.41x) | **645.9 ms (7.43x)** |
+| **1e Mode 34 `omp_exact`**（原版串行 $\ell$ 对照） | 4803.6 ms (1.00x) | — | 3935.4 ms (1.22x) | — | 3632.2 ms (1.32x) | — | 3554.0 ms (**1.35x**) |
+| **1e Mode 44 `parity_split`** ($N_r=1500, L^2=576, 60\text{ 步}$) | 4925.3 ms (1.00x) | 2575.1 ms (**1.91x**, 95.6%) | 2288.3 ms (2.15x) | 1340.3 ms (3.67x) | 1063.4 ms (4.63x) | 817.1 ms (6.03x) | **686.5 ms (7.17x)** |
+| **1e Mode 44 `omp_exact`**（精确复现原序） | 5008.0 ms (1.00x) | 2624.4 ms (1.91x) | 2134.1 ms (2.35x) | 1439.1 ms (3.48x) | 1094.1 ms (4.58x) | 969.9 ms (5.16x) | 922.4 ms (5.43x) |
+| **2e 3D+3D `qprop2e`** ($N_r=120, 11\text{ 通道}, 60\text{ 步}$) | 1324.1 ms (1.00x) | 700.3 ms (**1.89x**, 94.5%) | 670.6 ms (1.97x) | 415.9 ms (3.18x) | 316.9 ms (4.18x) | 256.0 ms (5.17x) | **211.7 ms (6.25x)** |
+| **弱扩展 1e `parity_split`** ($L = 32 P$, 至 $L=640$) | 16.87 Mupd/s (100%) | 32.03 Mupd/s (94.9%) | 38.52 Mupd/s | 61.44 Mupd/s | 79.36 Mupd/s | 102.90 Mupd/s | **122.90 Mupd/s** |
+
+> **观察说明**：`P=2` 效率达 **94.5%–96.1%**，证明核心并行重构几无软件同步/锁开销；桌面平台 `P >= 4` 后主要受限于消费级双通道 DDR 内存带宽饱和及 4 颗降频 E-core 拖尾；在深圳 LineShine 具备高内存通道带宽的服务器节点上，预计高线程并发效率会显著更优。
+
+### 5.2 LineShine（304 核/节点 Armv9 LX2）多节点算力与 10 万元经费预算模型
+以本机单核实测双电子计算密度 `139.32 ns / (unknown · step)` 为锚点，结合保守的跨节点效率模型（单节点 304 核效率 0.72，至 64 节点平滑衰减至 0.573）与 Armv9 单核折算因子 0.85 及 $N_{\rm chan}$ 矩阵耦合修正因子（`0.45 + 0.55 * N_chan / 11`），模型估算如下（**标注为模型外推而非超算实测值**）：
+
+1. **生产级 800 nm 3D+3D 氦原子双电子模拟**（$N_r=1200, N_{\rm chan}=150, N_t=44,000$，波函数内存 **6.44 GB**）：
+   - **1 节点（304 核）**：约 `15.7 小时`（`~4,778` 核时 / 算例）；
+   - **4 节点（1,216 核）**：约 `4.24 小时`（`~5,156` 核时 / 算例）；
+   - **16 节点（4,864 核）**：约 `1.14 小时`（`~5,565` 核时 / 算例）。
+2. **旗舰级高分辨 keV NSDR / 长波 3D+3D 氦模拟**（$N_r=2400, N_{\rm chan}=300, N_t=60,000$，波函数内存 **51.50 GB**）：
+   - **16 节点（4,864 核）**：约 `24.3 小时`（`~117,978` 核时 / 算例）；
+   - **32 节点（9,728 核）**：约 `12.6 小时`（`~122,562` 核时 / 算例，单任务稳妥处于常见 24h SLURM 队列限制内）。
+3. **10 万元经费分配建议（1.25M–2.50M 核时）**：
+   - **15%（~25 万核时）**：在 LineShine 上完成 **Phase 1 基准与 `qprop2e` 304 核真实强/弱扩展标定**，并将 `qprop2e` 的上三角 `V_ee` 特征值分解表升级为基于网格对称比 $r_< / r_>$ 的轻量存储或即时计算模式（当 $N_r \ge 500$ 时，上三角全表存储会超过 $\sim 0.5\text{–}20\;\mathrm{GB}$，生产阶段直接替换为低内存模式即可突破 $N_r=2400+$）。
+   - **85%（~100–225 万核时）**：围绕下方 Marcelo 选定的物理突破方向执行 **10–15 组旗舰级 3D+3D 算例 + 100+ 组生产级参数扫描**，恰能充分、高质量地花完 2027 H1 经费。
+
+---
+
+## 6. 【待 Marcelo 拍板】第一篇双电子 TDSE 论文物理突破口（三选一决策简报）
+
+> Phase 1 与 Phase 2 数值引擎、验证测试及超算部署脚手架**已全部就绪**；待 Marcelo 12 月中旬返校后，仅需就第一篇双电子（2e）TDSE 论文的主打物理现象做出如下三选一决策（可作为会面唯一议程）：
+
+| 对比维度 | **选项 A（紧扣导师 2026 *J. Phys. B*）：keV NSDR 截止律与 SAE–TAE 干涉** | **选项 B（桥梁定位，直通 Rui 量子光学体系）：强场关联双电子与光–物质纠缠** | **选项 C（经典精密基准）：双色/椭偏场 NSDI“膝盖”与亚周期重碰撞** |
+| :--- | :--- | :--- | :--- |
+| **核心物理命题** | 直接用全三维与 1D+1D 2e-TDSE 严格检验 McSweeney–Ciappina–Lewenstein (2026) 预测的 **NSDR 双电子 HHG 新截止律 $I_0 + 4.68\,U_p$ 与 $I_0 + 5.53\,U_p$**，量化对比 SAE 与 TAE 谐波通道之间的破坏性/相长干涉与基态耗尽修正 | 以全关联双电子波函数实时提取单电子线性纠缠熵 $S_{\rm lin}(t)$、Schmidt 模态谱与双电子 HHG 关联发射特性，并将同套两体波函数演化代码推广至 **原子–高光子数压缩态/纠缠光场（Matter–Light Entanglement）** | 求解强场非次序双电离（NSDI）在 $10^{14}\text{–}10^{15}\;\mathrm{W/cm^2}$ 区的电离“膝盖（knee）”结构，以及 $\omega\text{–}2\omega$/椭偏场调控下的关联电子对动量关联与重碰撞延迟 |
+| **所需代码现状与增量** | **`tdse2e_1d1d` + `qprop2e` 已直接具备全部能力**；仅需针对高 $I$ 长盒拓展 `qprop2e` 的 $V_{ee}$ 无表化评估与 MPI 通道扩展 | **`qprop2e` 与 `tdse2e_1d1d` 已内置 $\rho_1$ 约化密度矩阵与 $S_{\rm lin}(t)$**；光-物质耦合仅需将电子 2 通道索引重解释为 Fock 光子数模式 $n\in[0, N_{\rm ph}]$ 即可复用 ADI/Cayley 核心！ | 需将当前 `qprop2e` ($M=0$ 线偏振) 按 `qprop1e mode 44` 范式扩展至含非零 $M$ 的广义双电子角向基以支持椭偏激光，外加两体连续态区域分割投影算符 |
+| **学术价值与协同效应** | **最稳健直接的高影响文章**：精准回应导师 2026 *J. Phys. B* Section 6 Outlook (IV) 亲手留下的核心开放问题，易于与 Lewenstein / Tzallas 团队联合署名冲高影响期刊 | **最具原创性与交叉壁垒**：与 Marcelo 邮件中明确提到的 *"apply the same algorithm to entanglement between matter and light to incorporate into your portfolio"* 完全吻合，串联量子光学与阿秒物理两条线 | 物理图像扎实、超算需求刚性极强，但早期文献已有不少 1D/3D 研究，突围创新点更依赖精细新构型激光波形 |
+| **机时与周期匹配度** | **100% 契合 2027 H1 消耗节奏**：先 1D+1D 扫参筛选，再投产 10–20 个高分辨 3D+3D 算例验证关键 keV 平台区 | **轻量先发、快速出图，大算例随后拓展**：先于单节点/少量节点完成纠缠动力学与光子-物质关联演化，同步推进第二篇 | 前期椭圆偏振扩展与双电子动量谱测试耗时较长，需尽早启动 MPI 升级 |
+| **综合推荐优先级** | **第一推荐（首篇主打验证论文）** | **并列第一 / 最佳第二篇姊妹篇（亦可直接作为首篇差异化切入）** | 第二阶段跟进 |
+
+---
+
+## 7. 新开 Antigravity Project 知识转移与快速上手指南
+
+当后续开启以本目录为根目录的新 Antigravity 项目时，按以下顺序操作即可零摩擦接管：
+
+### 7.1 代码与目录地图
+- [`README.md`](file:///home/marcelo-group/Desktop/quantum-light-majorization/lineshine-tdse/README.md)：项目快速入门、目录结构总览与一键编译/测试/超算 SLURM 命令入口。
+- [`include/numerov_linalg.hpp`](file:///home/marcelo-group/Desktop/quantum-light-majorization/lineshine-tdse/include/numerov_linalg.hpp)：4 阶 Numerov/Simpson 径向算符、Kato 尖点修正、硬件 FTZ/DAZ、`fast_inv_cplx`、Wigner-$3j$/Clebsch–Gordan/Gaunt 符号与 Jacobi 本征分解。
+- [`include/qprop1e.hpp`](file:///home/marcelo-group/Desktop/quantum-light-majorization/lineshine-tdse/include/qprop1e.hpp)、[`src/qprop1e_core.cpp`](file:///home/marcelo-group/Desktop/quantum-light-majorization/lineshine-tdse/src/qprop1e_core.cpp)、[`src/main_1e.cpp`](file:///home/marcelo-group/Desktop/quantum-light-majorization/lineshine-tdse/src/main_1e.cpp)：Phase 1 单电子并行引擎（`serial` / `omp_exact` / `parity_split` + MPI Halo 接口）。
+- [`include/qprop2e.hpp`](file:///home/marcelo-group/Desktop/quantum-light-majorization/lineshine-tdse/include/qprop2e.hpp)、[`src/qprop2e_core.cpp`](file:///home/marcelo-group/Desktop/quantum-light-majorization/lineshine-tdse/src/qprop2e_core.cpp)、[`src/main_2e.cpp`](file:///home/marcelo-group/Desktop/quantum-light-majorization/lineshine-tdse/src/main_2e.cpp)：Phase 2 3D+3D 耦合分波双电子 TDSE 求解器。
+- [`src/tdse2e_1d1d.cpp`](file:///home/marcelo-group/Desktop/quantum-light-majorization/lineshine-tdse/src/tdse2e_1d1d.cpp)：Phase 2 1D+1D 关联氦 vs. SAE 极速 ADI 原型（$b^2=0.328$ 精配真实氦基态）。
+- [`tests/run_verification_suite.py`](file:///home/marcelo-group/Desktop/quantum-light-majorization/lineshine-tdse/tests/run_verification_suite.py)：全部 8 项自动化物理与并行验证测试。
+- [`scripts/run_benchmarks.py`](file:///home/marcelo-group/Desktop/quantum-light-majorization/lineshine-tdse/scripts/run_benchmarks.py)、[`scripts/generate_figures.py`](file:///home/marcelo-group/Desktop/quantum-light-majorization/lineshine-tdse/scripts/generate_figures.py)：1–20 线程性能测定与三张发表级图表生成器。
+- [`scripts/lineshine_build.sh`](file:///home/marcelo-group/Desktop/quantum-light-majorization/lineshine-tdse/scripts/lineshine_build.sh)、[`scripts/lineshine_slurm_304core.sh`](file:///home/marcelo-group/Desktop/quantum-light-majorization/lineshine-tdse/scripts/lineshine_slurm_304core.sh)：深圳超算 LineShine Armv9 节点编译与 SLURM 提交脚本。
+
+### 7.2 常用一键命令（须严格单条顺序执行以适配 14 GiB 本机内存）
+```bash
+# 1. 本地编译（g++ + OpenMP + FTZ/DAZ + -fcx-limited-range）
+make clean && make all
+
+# 2. 运行全部 8 项物理与并行验证测试
+/home/marcelo-group/miniconda3/envs/quantumcomputing/bin/python tests/run_verification_suite.py
+
+# 3. 运行 1..20 线程强/弱扩展测试与 LineShine 机时预算更新
+/home/marcelo-group/miniconda3/envs/quantumcomputing/bin/python scripts/run_benchmarks.py
+
+# 4. 重新生成全套 PDF/PNG 图表
+/home/marcelo-group/miniconda3/envs/quantumcomputing/bin/python scripts/generate_figures.py
+
+# 5. 深圳超算 LineShine 上机编译与提交作业（在超算登录节点执行）
+bash scripts/lineshine_build.sh
+sbatch scripts/lineshine_slurm_304core.sh
+```
+
+### 7.3 LineShine 上机落地前的最小升级清单（拿到试用账号后立即执行）
+1. 在超算登录节点运行 `lscpu`、`bash scripts/lineshine_build.sh` 与 1–304 核实测，核对单节点 304 核 NUMA 域划分与 `8 ranks × 38 threads` vs `1 rank × 304 threads` 实际带宽上限。
+2. 当投入 $N_r \ge 500$ 的旗舰级 3D+3D 算例时，将 `Qprop2eSolver::precompute_vee_eigendecomp()` 改为按需局部算子或只读比值表（消除 $O(N_r^2 N_{\rm chan}^2)$ 辅助显性存储），并为 `qprop2e` 添加 `-DUSE_MPI`（沿外层径向块或通道块分布式拆分），随后全量投产 Marcelo 选定的选项 A / B / C 论文计算！

@@ -1,0 +1,26 @@
+CXX ?= g++
+MPICXX ?= mpicxx
+CXXFLAGS ?= -std=c++17 -O3 -march=native -fcx-limited-range -fopenmp -Wall -Wextra -Iinclude
+
+.PHONY: all clean mpi
+
+all: bin/qprop1e bin/qprop2e bin/tdse2e_1d1d
+
+bin/qprop1e: src/qprop1e_core.cpp src/main_1e.cpp include/qprop1e.hpp include/numerov_linalg.hpp
+	@mkdir -p bin
+	$(CXX) $(CXXFLAGS) src/qprop1e_core.cpp src/main_1e.cpp -o $@ -lm
+
+bin/qprop2e: src/qprop2e_core.cpp src/main_2e.cpp include/qprop2e.hpp include/numerov_linalg.hpp
+	@mkdir -p bin
+	$(CXX) $(CXXFLAGS) src/qprop2e_core.cpp src/main_2e.cpp -o $@ -lm
+
+bin/tdse2e_1d1d: src/tdse2e_1d1d.cpp include/numerov_linalg.hpp
+	@mkdir -p bin
+	$(CXX) $(CXXFLAGS) src/tdse2e_1d1d.cpp -o $@ -lm
+
+mpi: src/qprop1e_core.cpp src/main_1e.cpp include/qprop1e.hpp include/numerov_linalg.hpp
+	@mkdir -p bin
+	$(MPICXX) $(CXXFLAGS) -DUSE_MPI src/qprop1e_core.cpp src/main_1e.cpp -o bin/qprop1e_mpi -lm
+
+clean:
+	rm -rf bin/*.o bin/qprop1e bin/qprop2e bin/tdse2e_1d1d bin/qprop1e_mpi

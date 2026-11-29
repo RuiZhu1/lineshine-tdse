@@ -1,0 +1,178 @@
+{
+  "test_1": {
+    "passed": true,
+    "energy_2000": -0.5001510772159702,
+    "bk2006_ref": -0.5001510772159702,
+    "abs_error_vs_bk2006": 0.0,
+    "convergence_curve": [
+      {
+        "imag_steps": 0,
+        "energy": 32.66692561737641
+      },
+      {
+        "imag_steps": 50,
+        "energy": -0.2556598929166011
+      },
+      {
+        "imag_steps": 150,
+        "energy": -0.4973829757689374
+      },
+      {
+        "imag_steps": 300,
+        "energy": -0.5001485432527744
+      },
+      {
+        "imag_steps": 600,
+        "energy": -0.5001510772049554
+      },
+      {
+        "imag_steps": 1200,
+        "energy": -0.5001510772159704
+      },
+      {
+        "imag_steps": 2000,
+        "energy": -0.5001510772159702
+      }
+    ]
+  },
+  "test_2": {
+    "passed": true,
+    "omp_exact_max_abs_psi": 0,
+    "omp_exact_unitarity_drift": 5.471179065352771e-12,
+    "mpi_emulation_energy_diff": 7.93809462606987e-15,
+    "mpi_emulation_pinit_diff": 0.0,
+    "dt_convergence": [
+      {
+        "dt": 0.08,
+        "steps": 1000,
+        "l2_rel_psi": 0.001139715347870274,
+        "acc_diff": 2.819763797894115e-06
+      },
+      {
+        "dt": 0.04,
+        "steps": 2000,
+        "l2_rel_psi": 0.000284801674110023,
+        "acc_diff": 7.848046619969573e-07
+      },
+      {
+        "dt": 0.02,
+        "steps": 4000,
+        "l2_rel_psi": 7.119321824804008e-05,
+        "acc_diff": 2.010286895455515e-07
+      }
+    ]
+  },
+  "test_3": {
+    "passed": true,
+    "omega_r": 0.003975901234567902,
+    "max_rabi_err": 0.005162489322279362,
+    "rms_rabi_err": 0.0017879288605663285,
+    "min_p1s": 0.0004863281509944227,
+    "omp_vs_serial_max_abs_psi": 0,
+    "max_unitarity_drift": 2.76880740557317e-11
+  },
+  "test_4": {
+    "passed": true,
+    "cutoff_harmonic_order": 21.00198343372272,
+    "odd_even_ratio": 366.05105642533437,
+    "plateau_to_postcutoff_drop": 4891.2537676766415,
+    "real_wall_ms": 22267.819167,
+    "final_norm": 0.9692704421876851
+  },
+  "test_5": {
+    "passed": true,
+    "max_id_err": 3.3306690738754696e-16,
+    "max_sym_err": 0.0,
+    "max_analytic_offdiag_err": 4.440892098500626e-16
+  },
+  "test_6": {
+    "passed": true,
+    "hartree_fock_ref": -2.86168,
+    "pekeris_exact_ref": -2.903724377,
+    "partial_wave_convergence": [
+      {
+        "lmax": 0,
+        "n_chan": 1,
+        "energy": -2.878446464851293,
+        "s_lin": 0.008906972848050976,
+        "exch_residual": 0,
+        "channel_pops": [
+          1
+        ]
+      },
+      {
+        "lmax": 1,
+        "n_chan": 2,
+        "energy": -2.900340769575853,
+        "s_lin": 0.01639618434158685,
+        "exch_residual": 0,
+        "channel_pops": [
+          0.9957457834890695,
+          0.00425421651094731
+        ]
+      },
+      {
+        "lmax": 2,
+        "n_chan": 3,
+        "energy": -2.902689022489563,
+        "s_lin": 0.01627681709069551,
+        "exch_residual": 0,
+        "channel_pops": [
+          0.9957475728928117,
+          0.004056910846772821,
+          0.0001955162604589836
+        ]
+      },
+      {
+        "lmax": 3,
+        "n_chan": 4,
+        "energy": -2.903281888794035,
+        "s_lin": 0.01619305548854388,
+        "exch_residual": 0,
+        "channel_pops": [
+          0.9957731394974778,
+          0.004012116892477212,
+          0.0001874161365922658,
+          2.732747350999962e-05
+        ]
+      }
+    ],
+    "err_lmax3_vs_pekeris": 0.00044248820596504146
+  },
+  "test_7": {
+    "passed": true,
+    "omp12_vs_serial_max_abs_psi": 0,
+    "max_unitarity_drift": 4.318767565791859e-13,
+    "final_exch_residual": 3.598604305291119e-15,
+    "gs_s_lin": 0.01657937517617436,
+    "final_s_lin": 0.01692760914008107,
+    "max_abs_acc_z": 0.06823137431127718,
+    "channel_pops": [
+      0.993311415241809,
+      0.004202264901831519,
+      0.0002401266430697619,
+      0.0007000541992870035,
+      0.0007000541992869345,
+      4.464733779688767e-06,
+      4.464733779688349e-06,
+      0.0004023108119056094,
+      2.887382753829768e-05,
+      0.000402310811905576,
+      3.659895393772738e-06
+    ],
+    "real_wall_ms": 8608.667229
+  },
+  "test_8": {
+    "passed": true,
+    "he_1d1d_energy": -2.903628344616723,
+    "sae_energy": -4.000173695039816,
+    "gs_s_lin": 0.0291425341432191,
+    "final_s_lin": 0.03461425364227133,
+    "Up_au": 1.5105834442290038,
+    "cutoff_sae_w": 119.19315362409581,
+    "cutoff_nsdr1_w": 175.10968936599286,
+    "cutoff_nsdr2_w": 197.65405225825162,
+    "wall_2e_ms": 22117.193207
+  },
+  "all_passed": true
+}

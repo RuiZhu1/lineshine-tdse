@@ -1,0 +1,402 @@
+{
+  "host_cpu": "12th Gen Intel(R) Core(TM) i7-12700 (12 physical cores / 20 threads)",
+  "thread_counts": [
+    1,
+    2,
+    4,
+    8,
+    12,
+    16,
+    20
+  ],
+  "strong_1e_mode34_parity": [
+    {
+      "threads": 1,
+      "wall_ms": 4795.880376,
+      "speedup": 1.0,
+      "efficiency": 1.0
+    },
+    {
+      "threads": 2,
+      "wall_ms": 2494.854639,
+      "speedup": 1.9223085389545214,
+      "efficiency": 0.9611542694772607
+    },
+    {
+      "threads": 4,
+      "wall_ms": 2146.526063,
+      "speedup": 2.234252105607907,
+      "efficiency": 0.5585630264019767
+    },
+    {
+      "threads": 8,
+      "wall_ms": 1275.258991,
+      "speedup": 3.7607108907652473,
+      "efficiency": 0.4700888613456559
+    },
+    {
+      "threads": 12,
+      "wall_ms": 976.147691,
+      "speedup": 4.913068401654397,
+      "efficiency": 0.4094223668045331
+    },
+    {
+      "threads": 16,
+      "wall_ms": 748.688991,
+      "speedup": 6.40570441618795,
+      "efficiency": 0.40035652601174687
+    },
+    {
+      "threads": 20,
+      "wall_ms": 645.889336,
+      "speedup": 7.425235421443776,
+      "efficiency": 0.3712617710721888
+    }
+  ],
+  "strong_1e_mode34_omp_exact": [
+    {
+      "threads": 1,
+      "wall_ms": 4803.557553,
+      "speedup_self": 1.0,
+      "speedup_vs_parity_p1": 0.9984017726621793
+    },
+    {
+      "threads": 4,
+      "wall_ms": 3935.369673,
+      "speedup_self": 1.220611518647539,
+      "speedup_vs_parity_p1": 1.2186607039495778
+    },
+    {
+      "threads": 12,
+      "wall_ms": 3632.209246,
+      "speedup_self": 1.3224892145985137,
+      "speedup_vs_parity_p1": 1.3203755761817695
+    },
+    {
+      "threads": 20,
+      "wall_ms": 3553.948798,
+      "speedup_self": 1.3516113557131781,
+      "speedup_vs_parity_p1": 1.3494511734943684
+    }
+  ],
+  "strong_1e_mode44_parity": [
+    {
+      "threads": 1,
+      "wall_ms": 4925.293243,
+      "speedup": 1.0,
+      "efficiency": 1.0
+    },
+    {
+      "threads": 2,
+      "wall_ms": 2575.073962,
+      "speedup": 1.9126803018794223,
+      "efficiency": 0.9563401509397111
+    },
+    {
+      "threads": 4,
+      "wall_ms": 2288.275324,
+      "speedup": 2.1524041234646463,
+      "efficiency": 0.5381010308661616
+    },
+    {
+      "threads": 8,
+      "wall_ms": 1340.283521,
+      "speedup": 3.674814444726729,
+      "efficiency": 0.4593518055908411
+    },
+    {
+      "threads": 12,
+      "wall_ms": 1063.431447,
+      "speedup": 4.6315098701421045,
+      "efficiency": 0.3859591558451754
+    },
+    {
+      "threads": 16,
+      "wall_ms": 817.04939,
+      "speedup": 6.028146282564387,
+      "efficiency": 0.37675914266027416
+    },
+    {
+      "threads": 20,
+      "wall_ms": 686.535336,
+      "speedup": 7.174129261425227,
+      "efficiency": 0.35870646307126136
+    }
+  ],
+  "strong_1e_mode44_omp_exact": [
+    {
+      "threads": 1,
+      "wall_ms": 5007.99445,
+      "speedup": 1.0,
+      "efficiency": 1.0
+    },
+    {
+      "threads": 2,
+      "wall_ms": 2624.422658,
+      "speedup": 1.90822710462973,
+      "efficiency": 0.954113552314865
+    },
+    {
+      "threads": 4,
+      "wall_ms": 2134.085856,
+      "speedup": 2.346669622461525,
+      "efficiency": 0.5866674056153812
+    },
+    {
+      "threads": 8,
+      "wall_ms": 1439.100162,
+      "speedup": 3.479948499929361,
+      "efficiency": 0.4349935624911701
+    },
+    {
+      "threads": 12,
+      "wall_ms": 1094.082846,
+      "speedup": 4.577344822020909,
+      "efficiency": 0.38144540183507575
+    },
+    {
+      "threads": 16,
+      "wall_ms": 969.921212,
+      "speedup": 5.163300264021858,
+      "efficiency": 0.32270626650136613
+    },
+    {
+      "threads": 20,
+      "wall_ms": 922.420134,
+      "speedup": 5.429190306463974,
+      "efficiency": 0.27145951532319873
+    }
+  ],
+  "strong_2e_3d_qprop2e": [
+    {
+      "threads": 1,
+      "wall_ms": 1324.068196,
+      "speedup": 1.0,
+      "efficiency": 1.0,
+      "total_unknowns": 158400
+    },
+    {
+      "threads": 2,
+      "wall_ms": 700.304412,
+      "speedup": 1.8907037758317022,
+      "efficiency": 0.9453518879158511,
+      "total_unknowns": 158400
+    },
+    {
+      "threads": 4,
+      "wall_ms": 670.609236,
+      "speedup": 1.9744258279198528,
+      "efficiency": 0.4936064569799632,
+      "total_unknowns": 158400
+    },
+    {
+      "threads": 8,
+      "wall_ms": 415.91093,
+      "speedup": 3.1835378695145136,
+      "efficiency": 0.3979422336893142,
+      "total_unknowns": 158400
+    },
+    {
+      "threads": 12,
+      "wall_ms": 316.94843,
+      "speedup": 4.177550890534463,
+      "efficiency": 0.34812924087787195,
+      "total_unknowns": 158400
+    },
+    {
+      "threads": 16,
+      "wall_ms": 255.967657,
+      "speedup": 5.172794920727036,
+      "efficiency": 0.3232996825454397,
+      "total_unknowns": 158400
+    },
+    {
+      "threads": 20,
+      "wall_ms": 211.714318,
+      "speedup": 6.254032360721111,
+      "efficiency": 0.31270161803605556,
+      "total_unknowns": 158400
+    }
+  ],
+  "weak_1e_mode34_parity": [
+    {
+      "threads": 1,
+      "L": 32,
+      "wall_ms": 379.320383,
+      "weak_efficiency": 1.0,
+      "mupdates_per_s": 16.872280760087705
+    },
+    {
+      "threads": 2,
+      "L": 64,
+      "wall_ms": 399.586255,
+      "weak_efficiency": 0.9492828600923723,
+      "mupdates_per_s": 32.03313387243513
+    },
+    {
+      "threads": 4,
+      "L": 128,
+      "wall_ms": 664.505722,
+      "weak_efficiency": 0.5708308754036583,
+      "mupdates_per_s": 38.52487518534867
+    },
+    {
+      "threads": 8,
+      "L": 256,
+      "wall_ms": 833.345519,
+      "weak_efficiency": 0.4551778036260131,
+      "mupdates_per_s": 61.43910158830529
+    },
+    {
+      "threads": 12,
+      "L": 384,
+      "wall_ms": 967.753018,
+      "weak_efficiency": 0.3919599070679416,
+      "mupdates_per_s": 79.35909118497835
+    },
+    {
+      "threads": 16,
+      "L": 512,
+      "wall_ms": 995.159524,
+      "weak_efficiency": 0.3811654049949081,
+      "mupdates_per_s": 102.89807566570602
+    },
+    {
+      "threads": 20,
+      "L": 640,
+      "wall_ms": 1041.459972,
+      "weak_efficiency": 0.36421983868622454,
+      "mupdates_per_s": 122.9043875341567
+    }
+  ],
+  "lineshine_projections_modeled": {
+    "anchor_host_2e_1core_ns_per_unk_step": 139.31693981481482,
+    "lineshine_node_cores": 304,
+    "lineshine_arch": "Armv9 LX2 (NSCCSZ)",
+    "budget_rmb": 100000,
+    "assumed_rmb_per_core_hour_range": [
+      0.04,
+      0.08
+    ],
+    "budget_core_hours_range": [
+      1250000,
+      2500000
+    ],
+    "scenario_medium_2e": {
+      "label": "Production 800nm He 2e (Nr=1200, N_chan=150, Nt=44k)",
+      "unknowns": 216000000,
+      "n_chan": 150,
+      "steps": 44000,
+      "state_ram_gb": 6.4373016357421875,
+      "nodes": [
+        {
+          "nodes": 1,
+          "cores": 304,
+          "modeled_efficiency": 0.72,
+          "wall_hours": 15.716287908675898,
+          "core_hours": 4777.751524237473
+        },
+        {
+          "nodes": 2,
+          "cores": 608,
+          "modeled_efficiency": 0.693067999033261,
+          "wall_hours": 8.163504381987483,
+          "core_hours": 4963.410664248389
+        },
+        {
+          "nodes": 4,
+          "cores": 1216,
+          "modeled_efficiency": 0.667143404561067,
+          "wall_hours": 4.240365421019036,
+          "core_hours": 5156.284351959148
+        },
+        {
+          "nodes": 8,
+          "cores": 2432,
+          "modeled_efficiency": 0.6421885339824667,
+          "wall_hours": 2.2025711094671294,
+          "core_hours": 5356.652938224059
+        },
+        {
+          "nodes": 16,
+          "cores": 4864,
+          "modeled_efficiency": 0.6181671142351827,
+          "wall_hours": 1.1440805238651819,
+          "core_hours": 5564.807668080245
+        },
+        {
+          "nodes": 32,
+          "cores": 9728,
+          "modeled_efficiency": 0.5950442290710324,
+          "wall_hours": 0.5942692335614524,
+          "core_hours": 5781.051104085809
+        },
+        {
+          "nodes": 64,
+          "cores": 19456,
+          "modeled_efficiency": 0.5727862683035414,
+          "wall_hours": 0.3086810015475203,
+          "core_hours": 6005.697566108555
+        }
+      ]
+    },
+    "scenario_hero_2e": {
+      "label": "Grand-Challenge keV NSDR He (Nr=2400, N_chan=300, Nt=60k)",
+      "unknowns": 1728000000,
+      "n_chan": 300,
+      "steps": 60000,
+      "state_ram_gb": 51.4984130859375,
+      "nodes": [
+        {
+          "nodes": 1,
+          "cores": 304,
+          "modeled_efficiency": 0.72,
+          "wall_hours": 333.1960867088064,
+          "core_hours": 101291.61035947714
+        },
+        {
+          "nodes": 2,
+          "cores": 608,
+          "modeled_efficiency": 0.693067999033261,
+          "wall_hours": 173.0718939303007,
+          "core_hours": 105227.71150962282
+        },
+        {
+          "nodes": 4,
+          "cores": 1216,
+          "modeled_efficiency": 0.667143404561067,
+          "wall_hours": 89.89865626723034,
+          "core_hours": 109316.76602095208
+        },
+        {
+          "nodes": 8,
+          "cores": 2432,
+          "modeled_efficiency": 0.6421885339824667,
+          "wall_hours": 46.69601871871993,
+          "core_hours": 113564.71752392687
+        },
+        {
+          "nodes": 16,
+          "cores": 4864,
+          "modeled_efficiency": 0.6181671142351827,
+          "wall_hours": 24.25529206685017,
+          "core_hours": 117977.74061315923
+        },
+        {
+          "nodes": 32,
+          "cores": 9728,
+          "modeled_efficiency": 0.5950442290710324,
+          "wall_hours": 12.598915483395457,
+          "core_hours": 122562.249822471
+        },
+        {
+          "nodes": 64,
+          "cores": 19456,
+          "modeled_efficiency": 0.5727862683035414,
+          "wall_hours": 6.544249020801632,
+          "core_hours": 127324.90894871656
+        }
+      ]
+    }
+  }
+}
