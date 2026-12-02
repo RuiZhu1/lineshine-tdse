@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Comprehensive Automated Verification Suite (Tests 1-11) for Phase 1 (qprop1e) and Phase 2 (qprop2e, tdse2e_1d1d, tdse1e_qed)."""
+"""Comprehensive Automated Verification Suite (Tests 1-12) for Phase 1 (qprop1e) and Phase 2 (qprop2e, tdse2e_1d1d, tdse1e_qed)."""
 
 from __future__ import annotations
 
@@ -686,6 +686,160 @@ def test_11_option_ab_screened_sae_and_matter_light_qed() -> dict:
     }
 
 
+def test_12_3d_trapezoid_schmidt_and_majorization() -> dict:
+    print("\n=== Test 12: 3D Trapezoid/2-Color MPI, 3D Schmidt/vN, Majorization Bridge & LineShine Kit ===", flush=True)
+    with tempfile.TemporaryDirectory() as tmpdir:
+        tmp = Path(tmpdir)
+        mpi2_bin = tmp / "qprop2e_mpi_t12"
+        subprocess.run([
+            "g++", "-std=c++17", "-O3", "-march=native", "-fcx-limited-range",
+            "-fopenmp", "-Wall", "-Wextra", "-Werror", "-DUSE_MPI",
+            f"-I{ROOT / 'tests' / 'mock_mpi'}", f"-I{ROOT / 'include'}",
+            str(ROOT / "src/qprop2e_core.cpp"), str(ROOT / "src/main_2e.cpp"),
+            "-o", str(mpi2_bin), "-lm",
+        ], cwd=ROOT, check=True)
+
+        ref_csv = tmp / "t12_ref.csv"
+        rs_csv = tmp / "t12_rs.csv"
+        sch_csv = tmp / "t12_sch.csv"
+        ckpt = tmp / "t12_mid.ckpt"
+
+        common_args = [
+            "--Nr", "28", "--dr", "0.18", "--Z", "2.0", "--S", "0", "--lmax", "1", "--Lmax", "1",
+            "--pulse", "trapezoid", "--ramp", "1", "--omega", "0.18", "--E0", "0.12", "--cycles", "4",
+            "--omega2", "0.36", "--E02", "0.04", "--cep2", "0.3", "--dt", "0.04",
+            "--steps", "80", "--schmidt-k", "60", "--vn-every", "4",
+        ]
+
+        ref = run_json_cmd([
+            str(BIN / "qprop2e"), *common_args,
+            "--imag-steps", "160", "--imag-dt", "0.025", "--threads", "1",
+            "--trace-csv", str(ref_csv), "--sample-every", "4",
+            "--schmidt-csv", str(sch_csv),
+        ], "t12_3d_trap2c_serial_ref")
+
+        mpi3_full = run_json_cmd([
+            str(mpi2_bin), *common_args,
+            "--imag-steps", "160", "--imag-dt", "0.025", "--threads", "2",
+        ], "t12_3d_trap2c_3rank_full", extra_env={"MOCK_MPI_NP": "3"})
+
+        run_json_cmd([
+            str(mpi2_bin),
+            "--Nr", "28", "--dr", "0.18", "--Z", "2.0", "--S", "0", "--lmax", "1", "--Lmax", "1",
+            "--pulse", "trapezoid", "--ramp", "1", "--omega", "0.18", "--E0", "0.12", "--cycles", "4",
+            "--omega2", "0.36", "--E02", "0.04", "--cep2", "0.3", "--dt", "0.04",
+            "--imag-steps", "160", "--imag-dt", "0.025", "--steps", "40", "--threads", "2",
+            "--schmidt-k", "60", "--vn-every", "4",
+            "--save-ckpt", str(ckpt), "--ckpt-every", "20",
+            "--trace-csv", str(rs_csv), "--sample-every", "4",
+        ], "t12_3d_trap2c_part1_3rank", extra_env={"MOCK_MPI_NP": "3"})
+
+        resumed = run_json_cmd([
+            str(mpi2_bin), *common_args,
+            "--threads", "2", "--load-ckpt", str(ckpt),
+            "--trace-csv", str(rs_csv), "--sample-every", "4",
+        ], "t12_3d_trap2c_part2_2rank", extra_env={"MOCK_MPI_NP": "2"})
+
+        mismatch = subprocess.run([
+            str(mpi2_bin),
+            "--Nr", "28", "--dr", "0.18", "--Z", "2.0", "--S", "0", "--lmax", "1", "--Lmax", "1",
+            "--pulse", "sin2", "--omega", "0.18", "--E0", "0.12", "--cycles", "4", "--dt", "0.04",
+            "--steps", "80", "--load-ckpt", str(ckpt),
+        ], cwd=ROOT, capture_output=True, text=True, env={**os.environ, "MOCK_MPI_NP": "2"})
+        assert mismatch.returncode != 0 and "pulse envelope mismatch" in mismatch.stderr.lower()
+
+        rs_e_diff = abs(resumed["final_energy"] - ref["final_energy"])
+        rs_svn_diff = abs(resumed["final_s_vn"] - ref["final_s_vn"])
+        mpi3_svn_diff = abs(mpi3_full["final_s_vn"] - ref["final_s_vn"])
+        d_ref = np.genfromtxt(ref_csv, delimiter=",", names=True)
+        d_rs = np.genfromtxt(rs_csv, delimiter=",", names=True)
+        assert len(d_ref["t"]) == len(d_rs["t"])
+        acc_diff = float(np.max(np.abs(d_rs["acc_z"] - d_ref["acc_z"])))
+
+        sch = np.genfromtxt(sch_csv, delimiter=",", names=True)
+        lam_fin = sch["lambda_final"]
+        sch_norm_err = abs(1.0 - float(np.sum(lam_fin)))
+        sch_slin_err = abs((1.0 - float(np.sum(lam_fin * lam_fin))) - ref["final_s_lin"])
+
+        assert rs_e_diff < 1e-13, f"3->2 trap restart |dE|={rs_e_diff}"
+        assert rs_svn_diff < 1e-13, f"3->2 trap restart |dS_vN|={rs_svn_diff}"
+        assert mpi3_svn_diff < 1e-12, f"3-rank vs serial |dS_vN|={mpi3_svn_diff}"
+        assert acc_diff < 1e-13, f"3->2 trap trace |d_acc|={acc_diff}"
+        assert sch_norm_err < 1e-12, f"3D Schmidt sum != 1: {sch_norm_err}"
+        assert sch_slin_err < 1e-12, f"3D Schmidt 1-Tr^2 != S_lin: {sch_slin_err}"
+        assert ref["final_s_vn"] > ref["gs_s_vn"] > 0.03
+
+        # 2. tdse1e_qed --rdm-csv + analyze_qed_majorization.py
+        coh_rdm = tmp / "coh_rdm.csv"
+        coh_maj_json = tmp / "coh_maj.json"
+        run_json_cmd([
+            str(BIN / "tdse1e_qed"),
+            "--Nx", "201", "--dx", "0.25", "--Nph", "32", "--atom", "h1d",
+            "--imag-width", "0.0", "--E0", "0.0", "--steps", "4", "--g-coup", "0.0",
+            "--photon-init", "coherent", "--alpha0", "0.8", "--wigner-state", "total",
+            "--rdm-csv", str(coh_rdm), "--threads", "4",
+        ], "t12_qed_coherent_rdm")
+        coh_maj = run_json_cmd([
+            sys.executable, str(ROOT / "scripts/analyze_qed_majorization.py"),
+            "--rdm-csv", str(coh_rdm), "--out-json", str(coh_maj_json),
+        ], "t12_analyze_coh_maj")
+        assert coh_maj["violates_displaced_threshold_bound"] is False
+        assert coh_maj["max_threshold_majorization_excess"] <= 1e-12
+        assert coh_maj["violates_fock_coh_majorization"] is False
+
+        hhg_rdm = tmp / "hhg_rdm.csv"
+        hhg_maj_json = tmp / "hhg_maj.json"
+        run_json_cmd([
+            str(BIN / "tdse1e_qed"),
+            "--Nx", "301", "--dx", "0.25", "--Nph", "24", "--atom", "h1d",
+            "--imag-width", "12.0", "--omega", "0.05695419", "--E0", "0.060",
+            "--cycles", "4", "--ramp", "1", "--harm-order", "9", "--g-coup", "0.03",
+            "--threads", "8", "--wigner-state", "heralded_gs", "--rdm-csv", str(hhg_rdm),
+        ], "t12_qed_heralded_hhg_rdm")
+        hhg_maj = run_json_cmd([
+            sys.executable, str(ROOT / "scripts/analyze_qed_majorization.py"),
+            "--rdm-csv", str(hhg_rdm), "--out-json", str(hhg_maj_json),
+        ], "t12_analyze_hhg_maj")
+        assert hhg_maj["violates_displaced_threshold_bound"] is True
+        assert hhg_maj["max_threshold_majorization_excess"] > 0.25
+        assert hhg_maj["violates_fock_coh_majorization"] is True
+
+        # 3. LineShine packaging & local trial scaling dryrun
+        subprocess.run(["bash", str(ROOT / "scripts/package_for_lineshine.sh")], cwd=ROOT, check=True)
+        tar_path = ROOT / "dist" / "lineshine-tdse-upload.tar.gz"
+        assert tar_path.exists()
+        tar_bytes = tar_path.stat().st_size
+        assert tar_bytes < 500 * 1024, f"Upload tarball unexpectedly large: {tar_bytes} B"
+
+        dry_dir = tmp / "trial_dryrun"
+        subprocess.run([
+            "bash", str(ROOT / "scripts/lineshine_trial_scaling_1216c.sh"),
+            "--local-dryrun", "--out-dir", str(dry_dir),
+        ], cwd=ROOT, check=True)
+        assert (dry_dir / "local_dryrun_1e.json").exists()
+        assert (dry_dir / "local_dryrun_2e.json").exists()
+
+        print(f"  3D Trap+2C 3->2 |dS_vN|={rs_svn_diff:.2e}, 3D S_vN: {ref['gs_s_vn']:.4f}->{ref['final_s_vn']:.4f}, "
+              f"coh excess={coh_maj['max_threshold_majorization_excess']:.2e}, "
+              f"HHG excess={hhg_maj['max_threshold_majorization_excess']:.4f}, tarball={tar_bytes} B")
+
+    return {
+        "passed": True,
+        "restart_3to2_trap2c_energy_diff": rs_e_diff,
+        "restart_3to2_trap2c_svn_diff": rs_svn_diff,
+        "mpi3_svn_diff": mpi3_svn_diff,
+        "trace_acc_diff": acc_diff,
+        "schmidt_norm_err": sch_norm_err,
+        "schmidt_slin_err": sch_slin_err,
+        "gs_s_vn_3d": ref["gs_s_vn"],
+        "final_s_vn_3d": ref["final_s_vn"],
+        "coherent_threshold_excess": coh_maj["max_threshold_majorization_excess"],
+        "heralded_hhg_threshold_excess": hhg_maj["max_threshold_majorization_excess"],
+        "heralded_hhg_fock_coh_excess": hhg_maj["fock_majorization_vs_coherent_excess"],
+        "upload_tarball_bytes": tar_bytes,
+    }
+
+
 def main() -> int:
     summary = {
         "test_1": test_1_1e_h1s_ground_state(),
@@ -699,12 +853,13 @@ def main() -> int:
         "test_9": test_9_2e_low_mem_vee_and_mpi_exactness(),
         "test_10": test_10_2e_checkpoint_restart_and_basis_expansion(),
         "test_11": test_11_option_ab_screened_sae_and_matter_light_qed(),
+        "test_12": test_12_3d_trapezoid_schmidt_and_majorization(),
     }
     all_ok = all(v["passed"] for v in summary.values())
     summary["all_passed"] = all_ok
     out_file = RES / "verification_summary.json"
     out_file.write_text(json.dumps(summary, indent=2), encoding="utf-8")
-    print(f"\nALL 11 VERIFICATION TESTS PASSED: {all_ok} -> saved {out_file}")
+    print(f"\nALL 12 VERIFICATION TESTS PASSED: {all_ok} -> saved {out_file}")
     return 0 if all_ok else 1
 
 

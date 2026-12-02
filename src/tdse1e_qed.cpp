@@ -60,6 +60,7 @@ struct ConfigQed {
   std::string trace_csv;
   std::size_t sample_every = 2;
   std::string pdist_csv;
+  std::string rdm_csv;
   std::string wigner_csv;
   WignerState wigner_state = WignerState::HERALDED_GS;
   int wigner_grid = 81;
@@ -295,12 +296,7 @@ class Solver1dQed {
     }
   }
 
-  void evaluate_wigner(double& out_min, double& out_max, double& out_integral) const {
-    out_min = 0.0;
-    out_max = 0.0;
-    out_integral = 0.0;
-    if (cfg_.wigner_csv.empty()) return;
-
+  bool extract_selected_photonic_rdm(std::vector<cplx>& rho) const {
     const int Nph = cfg_.Nph;
     const std::size_t N = cfg_.Nx;
     const double dx = cfg_.dx;
@@ -308,10 +304,9 @@ class Solver1dQed {
     double norm_val = 0.0;
     for (const auto& z : psi_) norm_val += std::norm(z);
     norm_val *= dx;
-    if (norm_val <= 1e-18) return;
+    if (norm_val <= 1e-18) return false;
 
-    std::vector<cplx> rho(static_cast<std::size_t>(Nph) * static_cast<std::size_t>(Nph),
-                          cplx(0.0, 0.0));
+    rho.assign(static_cast<std::size_t>(Nph) * static_cast<std::size_t>(Nph), cplx(0.0, 0.0));
     if (cfg_.wigner_state == WignerState::TOTAL || cfg_.wigner_state == WignerState::HERALDED_TOTAL) {
       build_photonic_rdm(norm_val, rho);
     } else {
@@ -324,12 +319,11 @@ class Solver1dQed {
         cg[static_cast<std::size_t>(n)] = ov * dx;
         gs_sum += std::norm(cg[static_cast<std::size_t>(n)]);
       }
-      if (gs_sum > 1e-18) {
-        for (int m = 0; m < Nph; ++m) {
-          for (int n = 0; n < Nph; ++n) {
-            rho[static_cast<std::size_t>(m) * Nph + n] =
-                cg[static_cast<std::size_t>(m)] * std::conj(cg[static_cast<std::size_t>(n)]) / gs_sum;
-          }
+      if (gs_sum <= 1e-18) return false;
+      for (int m = 0; m < Nph; ++m) {
+        for (int n = 0; n < Nph; ++n) {
+          rho[static_cast<std::size_t>(m) * Nph + n] =
+              cg[static_cast<std::size_t>(m)] * std::conj(cg[static_cast<std::size_t>(n)]) / gs_sum;
         }
       }
     }
@@ -344,11 +338,37 @@ class Solver1dQed {
       for (int k = 1; k < Nph; ++k) {
         tr += rho[static_cast<std::size_t>(k) * Nph + k].real();
       }
-      if (tr > 1e-16) {
-        const double inv_tr = 1.0 / tr;
-        for (auto& z : rho) z *= inv_tr;
+      if (tr <= 1e-16) return false;
+      const double inv_tr = 1.0 / tr;
+      for (auto& z : rho) z *= inv_tr;
+    }
+    return true;
+  }
+
+  void write_rdm_csv(const std::string& path) const {
+    if (path.empty()) return;
+    std::vector<cplx> rho;
+    if (!extract_selected_photonic_rdm(rho)) return;
+    const int Nph = cfg_.Nph;
+    std::ofstream ofs(path);
+    ofs << std::setprecision(16) << "m,n,re,im\n";
+    for (int m = 0; m < Nph; ++m) {
+      for (int n = 0; n < Nph; ++n) {
+        const cplx v = rho[static_cast<std::size_t>(m) * Nph + n];
+        ofs << m << "," << n << "," << v.real() << "," << v.imag() << "\n";
       }
     }
+  }
+
+  void evaluate_wigner(double& out_min, double& out_max, double& out_integral) const {
+    out_min = 0.0;
+    out_max = 0.0;
+    out_integral = 0.0;
+    if (cfg_.wigner_csv.empty()) return;
+
+    const int Nph = cfg_.Nph;
+    std::vector<cplx> rho;
+    if (!extract_selected_photonic_rdm(rho)) return;
 
     const int Nw = std::max(3, cfg_.wigner_grid);
     const double Qlim = cfg_.wigner_lim;
@@ -787,6 +807,7 @@ int main(int argc, char** argv) {
     else if (arg == "--trace-csv") cfg.trace_csv = need_val(arg);
     else if (arg == "--sample-every") cfg.sample_every = static_cast<std::size_t>(std::stoul(need_val(arg)));
     else if (arg == "--pdist-csv") cfg.pdist_csv = need_val(arg);
+    else if (arg == "--rdm-csv") cfg.rdm_csv = need_val(arg);
     else if (arg == "--wigner-csv") cfg.wigner_csv = need_val(arg);
     else if (arg == "--wigner-state") cfg.wigner_state = parse_wigner_state(need_val(arg));
     else if (arg == "--wigner-grid") cfg.wigner_grid = std::stoi(need_val(arg));
@@ -837,6 +858,7 @@ int main(int argc, char** argv) {
 
   const auto obs_fin = solver.measure(static_cast<double>(total_steps) * cfg.dt, true);
   solver.write_pdist_csv(cfg.pdist_csv);
+  solver.write_rdm_csv(cfg.rdm_csv);
 
   double wig_min = 0.0, wig_max = 0.0, wig_int = 0.0;
   solver.evaluate_wigner(wig_min, wig_max, wig_int);

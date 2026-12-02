@@ -27,6 +27,15 @@ inline const char* to_string(VeeMode m) {
   return "low_mem";
 }
 
+enum class Pulse2e : int {
+  SIN2 = 0,
+  TRAPEZOID = 1,
+};
+
+inline const char* to_string(Pulse2e p) {
+  return (p == Pulse2e::TRAPEZOID) ? "trapezoid" : "sin2";
+}
+
 struct Channel2e {
   int l1 = 0;
   int l2 = 0;
@@ -104,6 +113,9 @@ struct CheckpointMeta {
   int saved_Lmax = 0;
   std::size_t saved_n_chan = 0;
   bool has_phi0 = false;
+  int saved_pulse = 0;
+  bool has_pulse_meta = false;
+  double saved_n_ramp = 1.0;
 };
 
 struct Qprop2eConfig {
@@ -119,10 +131,15 @@ struct Qprop2eConfig {
   double imag_vmax = 50.0;
 
   // Laser field (length gauge (z1 + z2) * Ez(t))
+  Pulse2e pulse = Pulse2e::SIN2;
   double omega = 0.05695419;
   double E0 = 0.0;              // peak electric field
   double n_cycles = 4.0;
+  double n_ramp = 1.0;          // ramp duration in primary cycles (for trapezoid pulse)
   double cep = 0.0;
+  double omega2 = 0.0;          // optional second-color angular frequency
+  double E02 = 0.0;             // optional second-color electric field amplitude
+  double cep2 = 0.0;            // optional second-color phase
   double dt = 0.05;
 
   std::size_t imag_steps = 0;
@@ -135,6 +152,8 @@ struct Qprop2eConfig {
   std::size_t ckpt_every = 0;
   double max_wall_sec = 0.0;
   double core_radius = 5.0;
+  int schmidt_k = 24;
+  std::size_t vn_every = 0;
 };
 
 struct Qprop2eSample {
@@ -148,6 +167,7 @@ struct Qprop2eSample {
   double acc_z = 0.0;           // Ehrenfest <-Z(cos1/r1^2 + cos2/r2^2)> - 2*Ez(t)
   double purity = -1.0;         // Tr(rho_1^2) of single-electron RDM (-1 if skipped on sample)
   double s_lin = -1.0;          // 1 - Tr(rho_1^2) linear entanglement entropy (-1 if skipped)
+  double s_vn = -1.0;           // -Tr(rho_1 ln rho_1) von Neumann entropy (-1 if skipped)
   double p_bb = 0.0;            // r1 <= Rc && r2 <= Rc
   double p_bi = 0.0;            // single electron > Rc
   double p_ii = 0.0;            // r1 > Rc && r2 > Rc
@@ -162,6 +182,8 @@ struct Qprop2eResult {
   double final_exch_residual = 0.0;
   double max_unitarity_drift = 0.0;
   double final_s_lin = 0.0;
+  double final_s_vn = 0.0;
+  double final_k_eff = 1.0;
   double final_p_bb = 0.0;
   double final_p_bi = 0.0;
   double final_p_ii = 0.0;
@@ -227,6 +249,12 @@ class Qprop2eSolver {
   /// Measure 2e observables including single-electron RDM purity / linear entropy across MPI ranks.
   Qprop2eSample measure(double t, bool with_entanglement = true) const;
 
+  /// Distributed subspace-iteration extraction of single-electron RDM eigenvalues across all m1 blocks.
+  void compute_schmidt_spectrum(int k_per_m,
+                                std::vector<double>& out_lambdas,
+                                double& out_svn,
+                                double& out_slin_from_schmidt) const;
+
   /// Compute MPI-reduced per-channel populations (norm in each coupled channel).
   std::vector<double> channel_populations() const;
 
@@ -268,6 +296,10 @@ class Qprop2eSolver {
   void apply_dipole_half(double ez, double dt_half);
   void apply_radial_r1_sweep(cplx alpha);
   void apply_radial_r2_sweep(cplx alpha);
+  void build_m1_slab_matrix(int m1,
+                            std::size_t& nl1_act,
+                            std::size_t& nl2_act,
+                            std::vector<cplx>& M_loc) const;
 
   Qprop2eConfig cfg_;
   Comm2e comm_;

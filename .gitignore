@@ -10,3 +10,4 @@ __pycache__/
 *.ckpt
 checkpoints/
 lineshine_logs/
+dist/

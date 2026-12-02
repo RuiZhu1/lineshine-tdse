@@ -20,11 +20,13 @@ using namespace lineshine;
 void print_usage() {
   std::cerr << "Usage: qprop2e [options]\n"
             << "  --Nr N --dr H --Z Z --S 0|1 --lmax L --Lmax L --Kmax K\n"
-            << "  --imag-width W --omega W --E0 E --cycles NC --cep PHI --dt DT --steps S\n"
+            << "  --imag-width W --pulse sin2|trapezoid --omega W --E0 E --cycles NC --ramp NR --cep PHI\n"
+            << "  --omega2 W2 --E02 E2 --cep2 PHI2 --dt DT --steps S\n"
             << "  --imag-steps NS --imag-dt DT --threads P --emulate-mpi R\n"
             << "  --vee-mode low_mem|table --compare-serial --compare-vee-table\n"
             << "  --save-ckpt PATH --load-ckpt PATH --ckpt-every K --max-wall-sec SEC\n"
-            << "  --core-radius RC --trace-csv PATH --sample-every K\n"
+            << "  --core-radius RC --schmidt-k K --vn-every K --schmidt-csv PATH\n"
+            << "  --trace-csv PATH --sample-every K\n"
             << "  --dump-s0-pdf PATH (writes |Phi_000(r1,r2)|^2 matrix)\n";
 }
 
@@ -32,6 +34,12 @@ VeeMode parse_vee_mode(const std::string& s) {
   if (s == "low_mem") return VeeMode::LOW_MEM;
   if (s == "table") return VeeMode::FULL_TABLE;
   throw std::invalid_argument("Unknown --vee-mode: " + s + " (expected low_mem or table)");
+}
+
+Pulse2e parse_pulse(const std::string& s) {
+  if (s == "sin2") return Pulse2e::SIN2;
+  if (s == "trapezoid") return Pulse2e::TRAPEZOID;
+  throw std::invalid_argument("Unknown --pulse: " + s + " (expected sin2 or trapezoid)");
 }
 
 void write_or_merge_trace_csv(const std::string& trace_csv,
@@ -64,14 +72,15 @@ void write_or_merge_trace_csv(const std::string& trace_csv,
 
   std::ofstream ofs(trace_csv, std::ios::trunc);
   ofs << std::setprecision(16);
-  ofs << "t,ez,norm,p_init,exch_residual,dip_z,acc_z,purity,s_lin\n";
+  ofs << "t,ez,norm,p_init,exch_residual,dip_z,acc_z,purity,s_lin,s_vn,p_bb,p_bi,p_ii\n";
   for (const auto& l : kept_lines) {
     ofs << l << "\n";
   }
   for (const auto& s : new_samples) {
     ofs << s.t << "," << s.ez << "," << s.norm << "," << s.p_init << ","
         << s.exch_residual << "," << s.dip_z << "," << s.acc_z << ","
-        << s.purity << "," << s.s_lin << "\n";
+        << s.purity << "," << s.s_lin << "," << s.s_vn << ","
+        << s.p_bb << "," << s.p_bi << "," << s.p_ii << "\n";
   }
 }
 
@@ -79,9 +88,12 @@ struct RankZeroSummary {
   std::size_t n_chan = 0;
   std::size_t total_unknowns = 0;
   double imag_energy = 0.0;
+  double gs_s_vn = 0.0;
   Qprop2eSample m_gs;
   Qprop2eResult res;
   std::vector<double> channel_pops;
+  std::vector<double> gs_lams;
+  std::vector<double> fin_lams;
   double cmp_max_abs = -1.0;
   double cmp_l2_rel = -1.0;
   double cmp_serial_ms = -1.0;
@@ -102,6 +114,7 @@ int main(int argc, char** argv) {
   int emulate_mpi = 1;
   std::string load_ckpt_path;
   std::string trace_csv;
+  std::string schmidt_csv;
   std::string dump_s0_pdf;
   bool compare_serial = false;
   bool compare_vee_table = false;
@@ -131,10 +144,15 @@ int main(int argc, char** argv) {
     else if (arg == "--Lmax") cfg.Lmax = std::stoi(need_val(arg));
     else if (arg == "--Kmax") cfg.Kmax = std::stoi(need_val(arg));
     else if (arg == "--imag-width") cfg.imag_width = std::stod(need_val(arg));
+    else if (arg == "--pulse") cfg.pulse = parse_pulse(need_val(arg));
     else if (arg == "--omega") cfg.omega = std::stod(need_val(arg));
     else if (arg == "--E0") cfg.E0 = std::stod(need_val(arg));
     else if (arg == "--cycles") cfg.n_cycles = std::stod(need_val(arg));
+    else if (arg == "--ramp") cfg.n_ramp = std::stod(need_val(arg));
     else if (arg == "--cep") cfg.cep = std::stod(need_val(arg));
+    else if (arg == "--omega2") cfg.omega2 = std::stod(need_val(arg));
+    else if (arg == "--E02") cfg.E02 = std::stod(need_val(arg));
+    else if (arg == "--cep2") cfg.cep2 = std::stod(need_val(arg));
     else if (arg == "--dt") cfg.dt = std::stod(need_val(arg));
     else if (arg == "--steps") explicit_steps = static_cast<std::size_t>(std::stoul(need_val(arg)));
     else if (arg == "--imag-steps") cfg.imag_steps = static_cast<std::size_t>(std::stoul(need_val(arg)));
@@ -147,6 +165,9 @@ int main(int argc, char** argv) {
     else if (arg == "--ckpt-every") cfg.ckpt_every = static_cast<std::size_t>(std::stoul(need_val(arg)));
     else if (arg == "--max-wall-sec") cfg.max_wall_sec = std::stod(need_val(arg));
     else if (arg == "--core-radius") cfg.core_radius = std::stod(need_val(arg));
+    else if (arg == "--schmidt-k") cfg.schmidt_k = std::max(1, std::stoi(need_val(arg)));
+    else if (arg == "--vn-every") cfg.vn_every = static_cast<std::size_t>(std::stoul(need_val(arg)));
+    else if (arg == "--schmidt-csv") schmidt_csv = need_val(arg);
     else if (arg == "--compare-serial") compare_serial = true;
     else if (arg == "--compare-vee-table") { compare_serial = true; compare_vee_table = true; }
     else if (arg == "--print-wk") print_wk = true;
@@ -268,20 +289,29 @@ int main(int argc, char** argv) {
     }
 
     const auto m_gs = solver.measure(static_cast<double>(start_step) * cfg.dt, true);
+    std::vector<double> gs_lams, fin_lams;
+    double gs_s_vn = 0.0, gs_slin_sch = 0.0;
+    solver.compute_schmidt_spectrum(cfg.schmidt_k, gs_lams, gs_s_vn, gs_slin_sch);
     if (!dump_s0_pdf.empty()) {
       solver.dump_s0_pdf_csv(dump_s0_pdf);
     }
 
     Qprop2eResult res;
-    if (explicit_steps > 0 || cfg.E0 > 0.0) {
+    if (explicit_steps > 0 || cfg.E0 > 0.0 || cfg.E02 != 0.0) {
       res = solver.run_real_time(explicit_steps, trace_csv.empty() ? 0 : sample_every,
                                  start_step, init_drift, imag_energy);
+      if (!schmidt_csv.empty()) {
+        double fin_svn_tmp = 0.0, fin_slin_tmp = 0.0;
+        solver.compute_schmidt_spectrum(cfg.schmidt_k, fin_lams, fin_svn_tmp, fin_slin_tmp);
+      }
     } else {
       res.imag_final_energy = imag_energy;
       res.final_norm = m_gs.norm;
       res.final_energy = imag_energy;
       res.final_exch_residual = m_gs.exch_residual;
       res.final_s_lin = m_gs.s_lin;
+      res.final_s_vn = gs_s_vn;
+      res.final_k_eff = (m_gs.purity > 1e-15) ? (1.0 / m_gs.purity) : 1.0;
       res.final_p_bb = m_gs.p_bb;
       res.final_p_bi = m_gs.p_bi;
       res.final_p_ii = m_gs.p_ii;
@@ -290,6 +320,7 @@ int main(int argc, char** argv) {
       res.completed_steps = 0;
       res.vee_aux_bytes = solver.vee_aux_bytes();
       res.local_wavefunc_bytes = solver.local_wavefunc_bytes();
+      fin_lams = gs_lams;
       if (!cfg.save_ckpt_path.empty()) {
         CheckpointMeta meta;
         meta.completed_imag_steps = total_imag_done;
@@ -312,9 +343,12 @@ int main(int argc, char** argv) {
       out_sum.n_chan = solver.num_channels();
       out_sum.total_unknowns = solver.total_unknowns();
       out_sum.imag_energy = imag_energy;
+      out_sum.gs_s_vn = gs_s_vn;
       out_sum.m_gs = m_gs;
       out_sum.res = std::move(res);
       out_sum.channel_pops = std::move(pops);
+      out_sum.gs_lams = std::move(gs_lams);
+      out_sum.fin_lams = std::move(fin_lams);
       out_sum.cmp_max_abs = c_max;
       out_sum.cmp_l2_rel = c_l2;
       out_sum.cmp_serial_ms = ref_real_wall_ms;
@@ -349,6 +383,16 @@ int main(int argc, char** argv) {
 
   if (world_comm.rank == 0) {
     write_or_merge_trace_csv(trace_csv, out_sum.res.trace, out_sum.res.start_step, cfg.dt);
+    if (!schmidt_csv.empty()) {
+      std::ofstream sfs(schmidt_csv);
+      sfs << std::setprecision(16) << "k,lambda_gs,lambda_final\n";
+      const std::size_t n_rows = std::max(out_sum.gs_lams.size(), out_sum.fin_lams.size());
+      for (std::size_t k = 0; k < n_rows; ++k) {
+        const double lg = (k < out_sum.gs_lams.size()) ? out_sum.gs_lams[k] : 0.0;
+        const double lf = (k < out_sum.fin_lams.size()) ? out_sum.fin_lams[k] : 0.0;
+        sfs << k << "," << lg << "," << lf << "\n";
+      }
+    }
 
     std::cout << std::setprecision(16)
               << "{\n"
@@ -359,6 +403,8 @@ int main(int argc, char** argv) {
               << "  \"lmax\": " << cfg.lmax << ",\n"
               << "  \"Lmax\": " << cfg.Lmax << ",\n"
               << "  \"Kmax\": " << (cfg.Kmax >= 0 ? cfg.Kmax : 2 * cfg.lmax) << ",\n"
+              << "  \"pulse\": \"" << to_string(cfg.pulse) << "\",\n"
+              << "  \"n_ramp\": " << cfg.n_ramp << ",\n"
               << "  \"n_chan\": " << out_sum.n_chan << ",\n"
               << "  \"total_unknowns\": " << out_sum.total_unknowns << ",\n"
               << "  \"mpi_ranks\": " << eff_ranks << ",\n"
@@ -371,6 +417,7 @@ int main(int argc, char** argv) {
               << "  \"gs_norm\": " << out_sum.m_gs.norm << ",\n"
               << "  \"gs_exch_residual\": " << out_sum.m_gs.exch_residual << ",\n"
               << "  \"gs_s_lin\": " << out_sum.m_gs.s_lin << ",\n"
+              << "  \"gs_s_vn\": " << out_sum.gs_s_vn << ",\n"
               << "  \"start_step\": " << out_sum.res.start_step << ",\n"
               << "  \"completed_steps\": " << out_sum.res.completed_steps << ",\n"
               << "  \"stopped_early\": " << (out_sum.res.stopped_early ? "true" : "false") << ",\n"
@@ -381,6 +428,8 @@ int main(int argc, char** argv) {
               << "  \"final_exch_residual\": " << out_sum.res.final_exch_residual << ",\n"
               << "  \"max_unitarity_drift\": " << out_sum.res.max_unitarity_drift << ",\n"
               << "  \"final_s_lin\": " << out_sum.res.final_s_lin << ",\n"
+              << "  \"final_s_vn\": " << out_sum.res.final_s_vn << ",\n"
+              << "  \"final_k_eff\": " << out_sum.res.final_k_eff << ",\n"
               << "  \"final_p_bb\": " << out_sum.res.final_p_bb << ",\n"
               << "  \"final_p_bi\": " << out_sum.res.final_p_bi << ",\n"
               << "  \"final_p_ii\": " << out_sum.res.final_p_ii << ",\n"

@@ -1,10 +1,12 @@
 #include "qprop2e.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
+#include <functional>
 #include <iomanip>
 #include <limits>
 #include <stdexcept>
@@ -37,7 +39,10 @@ struct PackedCkptHeader {
   double current_time;
   double imag_final_energy;
   double max_unitarity_drift;
-  char reserved[24];
+  std::int32_t pulse_type;
+  std::int32_t has_pulse_meta;
+  double n_ramp;
+  char reserved[8];
 };
 static_assert(sizeof(PackedCkptHeader) == CKPT_HEADER_BYTES,
               "PackedCkptHeader must be exactly 128 bytes");
@@ -1344,11 +1349,30 @@ double Qprop2eSolver::run_imaginary_time(std::size_t steps, double imag_dt) {
 }
 
 double Qprop2eSolver::eval_ez(double t) const {
-  if (cfg_.E0 == 0.0 || cfg_.omega <= 0.0 || t < 0.0) return 0.0;
+  if ((cfg_.E0 == 0.0 && cfg_.E02 == 0.0) || cfg_.omega <= 0.0 || t < 0.0) return 0.0;
   const double Tp = cfg_.n_cycles * (2.0 * PI / cfg_.omega);
   if (t > Tp) return 0.0;
-  const double s = std::sin(cfg_.omega * t / (2.0 * cfg_.n_cycles));
-  return cfg_.E0 * s * s * std::cos(cfg_.omega * t + cfg_.cep);
+
+  double env = 1.0;
+  if (cfg_.pulse == Pulse2e::SIN2 || cfg_.n_ramp <= 0.0 || 2.0 * cfg_.n_ramp >= cfg_.n_cycles) {
+    const double s = std::sin(PI * t / Tp);
+    env = s * s;
+  } else {
+    const double Tramp = cfg_.n_ramp * (2.0 * PI / cfg_.omega);
+    if (t < Tramp) {
+      const double s = std::sin(0.5 * PI * t / Tramp);
+      env = s * s;
+    } else if (t > Tp - Tramp) {
+      const double s = std::sin(0.5 * PI * (Tp - t) / Tramp);
+      env = s * s;
+    }
+  }
+
+  double carrier = cfg_.E0 * std::cos(cfg_.omega * t + cfg_.cep);
+  if (cfg_.E02 != 0.0 && cfg_.omega2 > 0.0) {
+    carrier += cfg_.E02 * std::cos(cfg_.omega2 * t + cfg_.cep2);
+  }
+  return env * carrier;
 }
 
 void Qprop2eSolver::step_real_time(double t, double dt) {
@@ -1474,55 +1498,13 @@ Qprop2eSample Qprop2eSolver::measure(double t, bool with_entanglement) const {
     const int rank = comm_.rank;
 
     for (int m1 = -cfg_.lmax; m1 <= cfg_.lmax; ++m1) {
-      const int m2 = -m1;
-      struct ActiveCG {
-        std::size_t alpha;
-        int l1;
-        int l2;
-        double cg;
-      };
-      std::vector<ActiveCG> terms;
-      std::vector<int> l1_map(static_cast<std::size_t>(cfg_.lmax + 1), -1);
-      std::vector<int> l2_map(static_cast<std::size_t>(cfg_.lmax + 1), -1);
       std::size_t nl1_act = 0, nl2_act = 0;
-
-      for (std::size_t a = 0; a < n_chan; ++a) {
-        const auto& ch = channels_[a];
-        if (std::abs(m1) > ch.l1 || std::abs(m2) > ch.l2) continue;
-        const double cg = clebsch_gordan(ch.l1, m1, ch.l2, m2, ch.L, 0);
-        if (std::abs(cg) > 1e-15) {
-          if (l1_map[static_cast<std::size_t>(ch.l1)] < 0) {
-            l1_map[static_cast<std::size_t>(ch.l1)] = static_cast<int>(nl1_act++);
-          }
-          if (l2_map[static_cast<std::size_t>(ch.l2)] < 0) {
-            l2_map[static_cast<std::size_t>(ch.l2)] = static_cast<int>(nl2_act++);
-          }
-          terms.push_back(ActiveCG{a, ch.l1, ch.l2, cg});
-        }
-      }
-      if (terms.empty() || nl1_act == 0 || nl2_act == 0) continue;
+      std::vector<cplx> M_loc;
+      build_m1_slab_matrix(m1, nl1_act, nl2_act, M_loc);
+      if (nl1_act == 0 || nl2_act == 0) continue;
 
       const std::size_t cols = nl2_act * Nr;
       const std::size_t rows_loc = nl1_act * local_Nr_;
-      std::vector<cplx> M_loc(rows_loc * cols, cplx(0.0, 0.0));
-
-      if (local_Nr_ > 0) {
-        for (const auto& tm : terms) {
-          const double w = dr * tm.cg;
-          const cplx* src = &phi_[tm.alpha * stride];
-          const std::size_t r_off =
-              static_cast<std::size_t>(l1_map[static_cast<std::size_t>(tm.l1)]) * local_Nr_;
-          const std::size_t c_off =
-              static_cast<std::size_t>(l2_map[static_cast<std::size_t>(tm.l2)]) * Nr;
-          for (std::size_t u1 = 0; u1 < local_Nr_; ++u1) {
-            cplx* dst_row = &M_loc[(r_off + u1) * cols + c_off];
-            const cplx* src_row = &src[u1 * Nr];
-            for (std::size_t i2 = 0; i2 < Nr; ++i2) {
-              dst_row[i2] += w * src_row[i2];
-            }
-          }
-        }
-      }
 
       // Filter non-zero local rows
       std::vector<std::size_t> act_loc;
@@ -1611,6 +1593,258 @@ Qprop2eSample Qprop2eSolver::measure(double t, bool with_entanglement) const {
   return s;
 }
 
+void Qprop2eSolver::build_m1_slab_matrix(int m1,
+                                         std::size_t& nl1_act,
+                                         std::size_t& nl2_act,
+                                         std::vector<cplx>& M_loc) const {
+  nl1_act = 0;
+  nl2_act = 0;
+  M_loc.clear();
+  const int m2 = -m1;
+  struct ActiveCG {
+    std::size_t alpha;
+    int l1;
+    int l2;
+    double cg;
+  };
+  std::vector<ActiveCG> terms;
+  std::vector<int> l1_map(static_cast<std::size_t>(cfg_.lmax + 1), -1);
+  std::vector<int> l2_map(static_cast<std::size_t>(cfg_.lmax + 1), -1);
+
+  const std::size_t n_chan = channels_.size();
+  for (std::size_t a = 0; a < n_chan; ++a) {
+    const auto& ch = channels_[a];
+    if (std::abs(m1) > ch.l1 || std::abs(m2) > ch.l2) continue;
+    const double cg = clebsch_gordan(ch.l1, m1, ch.l2, m2, ch.L, 0);
+    if (std::abs(cg) > 1e-15) {
+      if (l1_map[static_cast<std::size_t>(ch.l1)] < 0) {
+        l1_map[static_cast<std::size_t>(ch.l1)] = static_cast<int>(nl1_act++);
+      }
+      if (l2_map[static_cast<std::size_t>(ch.l2)] < 0) {
+        l2_map[static_cast<std::size_t>(ch.l2)] = static_cast<int>(nl2_act++);
+      }
+      terms.push_back(ActiveCG{a, ch.l1, ch.l2, cg});
+    }
+  }
+  if (terms.empty() || nl1_act == 0 || nl2_act == 0) {
+    nl1_act = 0;
+    nl2_act = 0;
+    return;
+  }
+
+  const std::size_t Nr = cfg_.Nr;
+  const std::size_t stride = local_Nr_ * Nr;
+  const std::size_t cols = nl2_act * Nr;
+  const std::size_t rows_loc = nl1_act * local_Nr_;
+  M_loc.assign(rows_loc * cols, cplx(0.0, 0.0));
+  if (local_Nr_ == 0) return;
+
+  for (const auto& tm : terms) {
+    const double w = cfg_.dr * tm.cg;
+    const cplx* src = &phi_[tm.alpha * stride];
+    const std::size_t r_off =
+        static_cast<std::size_t>(l1_map[static_cast<std::size_t>(tm.l1)]) * local_Nr_;
+    const std::size_t c_off =
+        static_cast<std::size_t>(l2_map[static_cast<std::size_t>(tm.l2)]) * Nr;
+    for (std::size_t u1 = 0; u1 < local_Nr_; ++u1) {
+      cplx* dst_row = &M_loc[(r_off + u1) * cols + c_off];
+      const cplx* src_row = &src[u1 * Nr];
+      for (std::size_t i2 = 0; i2 < Nr; ++i2) {
+        dst_row[i2] += w * src_row[i2];
+      }
+    }
+  }
+}
+
+void Qprop2eSolver::compute_schmidt_spectrum(int k_per_m,
+                                             std::vector<double>& out_lambdas,
+                                             double& out_svn,
+                                             double& out_slin_from_schmidt) const {
+  out_lambdas.clear();
+  out_svn = 0.0;
+  out_slin_from_schmidt = 0.0;
+
+  const double norm_val = norm();
+  if (norm_val <= 1e-18) return;
+
+  const std::size_t Nr = cfg_.Nr;
+  const int nthreads = std::max(1, cfg_.num_threads);
+  const double inv_norm = 1.0 / norm_val;
+
+  std::vector<double> all_lams;
+  for (int m1 = 0; m1 <= cfg_.lmax; ++m1) {
+    std::size_t nl1_act = 0, nl2_act = 0;
+    std::vector<cplx> M_loc;
+    build_m1_slab_matrix(m1, nl1_act, nl2_act, M_loc);
+    if (nl1_act == 0 || nl2_act == 0) continue;
+
+    const std::size_t cols = nl2_act * Nr;
+    const std::size_t rows_loc = nl1_act * local_Nr_;
+    const int Km = std::min<int>(static_cast<int>(cols), std::max(1, k_per_m));
+
+    std::vector<std::vector<cplx>> W(static_cast<std::size_t>(Km),
+                                     std::vector<cplx>(cols, cplx(0.0, 0.0)));
+    const bool exact_full = (Km == static_cast<int>(cols));
+    if (exact_full) {
+      for (int k = 0; k < Km; ++k) {
+        W[static_cast<std::size_t>(k)][static_cast<std::size_t>(k)] = cplx(1.0, 0.0);
+      }
+    } else {
+      static constexpr double kSigmas[6] = {0.55, 1.0, 1.8, 3.2, 6.0, 12.0};
+      for (int k = 0; k < Km; ++k) {
+        const std::size_t il = static_cast<std::size_t>(k) % nl2_act;
+        const int sub_k = k / static_cast<int>(nl2_act);
+        const std::size_t off = il * Nr;
+        if (sub_k < 6) {
+          const double sig = kSigmas[sub_k];
+          for (std::size_t i2 = 0; i2 < Nr; ++i2) {
+            const double r = static_cast<double>(i2 + 1) * cfg_.dr;
+            W[static_cast<std::size_t>(k)][off + i2] = cplx(r * std::exp(-r / sig), 0.0);
+          }
+        } else {
+          const int mode = sub_k - 5;
+          for (std::size_t i2 = 0; i2 < Nr; ++i2) {
+            const double ang = static_cast<double>(mode) * PI * static_cast<double>(i2 + 1) /
+                               static_cast<double>(Nr + 1);
+            W[static_cast<std::size_t>(k)][off + i2] = cplx(std::sin(ang), 0.0);
+          }
+        }
+      }
+    }
+
+    auto orthonormalize = [&](std::vector<std::vector<cplx>>& vecs) {
+      for (int k = 0; k < Km; ++k) {
+        auto& vk = vecs[static_cast<std::size_t>(k)];
+        for (int pass = 0; pass < 2; ++pass) {
+          for (int p = 0; p < k; ++p) {
+            const auto& vp = vecs[static_cast<std::size_t>(p)];
+            cplx dot(0.0, 0.0);
+            for (std::size_t c = 0; c < cols; ++c) dot += std::conj(vp[c]) * vk[c];
+            if (std::norm(dot) > 0.0) {
+              for (std::size_t c = 0; c < cols; ++c) vk[c] -= dot * vp[c];
+            }
+          }
+        }
+        double n2 = 0.0;
+        for (std::size_t c = 0; c < cols; ++c) n2 += std::norm(vk[c]);
+        if (n2 > 1e-28) {
+          const double inv = 1.0 / std::sqrt(n2);
+          for (std::size_t c = 0; c < cols; ++c) vk[c] *= inv;
+        } else {
+          std::fill(vk.begin(), vk.end(), cplx(0.0, 0.0));
+        }
+      }
+    };
+
+    if (!exact_full) orthonormalize(W);
+
+    std::vector<std::vector<cplx>> U_loc(static_cast<std::size_t>(Km),
+                                         std::vector<cplx>(rows_loc, cplx(0.0, 0.0)));
+    auto compute_U_loc = [&]() {
+      if (rows_loc == 0) return;
+#ifdef _OPENMP
+#pragma omp parallel for num_threads(nthreads) schedule(static) if (nthreads > 1 && rows_loc > 32)
+#endif
+      for (std::size_t r = 0; r < rows_loc; ++r) {
+        const cplx* mrow = &M_loc[r * cols];
+        for (int k = 0; k < Km; ++k) {
+          const cplx* wk = W[static_cast<std::size_t>(k)].data();
+          cplx acc(0.0, 0.0);
+          for (std::size_t c = 0; c < cols; ++c) acc += mrow[c] * wk[c];
+          U_loc[static_cast<std::size_t>(k)][r] = acc;
+        }
+      }
+    };
+
+    const int n_iter = exact_full ? 0 : 6;
+    if (n_iter > 0) {
+      std::vector<double> Z_packed(static_cast<std::size_t>(Km) * cols * 2u, 0.0);
+      for (int it = 0; it < n_iter; ++it) {
+        compute_U_loc();
+        std::fill(Z_packed.begin(), Z_packed.end(), 0.0);
+        if (rows_loc > 0) {
+#ifdef _OPENMP
+#pragma omp parallel for num_threads(nthreads) schedule(static) if (nthreads > 1 && cols > 32)
+#endif
+          for (std::size_t c = 0; c < cols; ++c) {
+            for (int k = 0; k < Km; ++k) {
+              const cplx* uk = U_loc[static_cast<std::size_t>(k)].data();
+              cplx acc(0.0, 0.0);
+              for (std::size_t r = 0; r < rows_loc; ++r) {
+                acc += std::conj(M_loc[r * cols + c]) * uk[r];
+              }
+              const std::size_t idx = (static_cast<std::size_t>(k) * cols + c) * 2u;
+              Z_packed[idx] = acc.real() * inv_norm;
+              Z_packed[idx + 1u] = acc.imag() * inv_norm;
+            }
+          }
+        }
+        comm_.allreduce_sum(Z_packed.data(), static_cast<int>(Z_packed.size()));
+        for (int k = 0; k < Km; ++k) {
+          cplx* wk = W[static_cast<std::size_t>(k)].data();
+          for (std::size_t c = 0; c < cols; ++c) {
+            const std::size_t idx = (static_cast<std::size_t>(k) * cols + c) * 2u;
+            wk[c] = cplx(Z_packed[idx], Z_packed[idx + 1u]);
+          }
+        }
+        orthonormalize(W);
+      }
+    }
+
+    compute_U_loc();
+    std::vector<double> H_packed(static_cast<std::size_t>(Km) * static_cast<std::size_t>(Km) * 2u, 0.0);
+    if (rows_loc > 0) {
+      for (int a = 0; a < Km; ++a) {
+        const cplx* ua = U_loc[static_cast<std::size_t>(a)].data();
+        for (int b = a; b < Km; ++b) {
+          const cplx* ub = U_loc[static_cast<std::size_t>(b)].data();
+          cplx dot(0.0, 0.0);
+          for (std::size_t r = 0; r < rows_loc; ++r) {
+            dot += std::conj(ua[r]) * ub[r];
+          }
+          dot *= inv_norm;
+          const std::size_t ab = (static_cast<std::size_t>(a) * Km + b) * 2u;
+          H_packed[ab] = dot.real();
+          H_packed[ab + 1u] = dot.imag();
+          if (b != a) {
+            const std::size_t ba = (static_cast<std::size_t>(b) * Km + a) * 2u;
+            H_packed[ba] = dot.real();
+            H_packed[ba + 1u] = -dot.imag();
+          }
+        }
+      }
+    }
+    comm_.allreduce_sum(H_packed.data(), static_cast<int>(H_packed.size()));
+
+    std::vector<cplx> H(static_cast<std::size_t>(Km) * static_cast<std::size_t>(Km));
+    for (int a = 0; a < Km; ++a) {
+      for (int b = 0; b < Km; ++b) {
+        const std::size_t idx = (static_cast<std::size_t>(a) * Km + b) * 2u;
+        H[static_cast<std::size_t>(a) * Km + b] = cplx(H_packed[idx], H_packed[idx + 1u]);
+      }
+    }
+    std::vector<double> evals_m;
+    hermitian_eigenvalues_desc(Km, H, evals_m);
+    const int mult = (m1 == 0) ? 1 : 2;
+    for (double lam : evals_m) {
+      if (lam > 1e-18) {
+        for (int copy = 0; copy < mult; ++copy) all_lams.push_back(lam);
+      }
+    }
+  }
+
+  std::sort(all_lams.begin(), all_lams.end(), std::greater<double>());
+  out_lambdas = std::move(all_lams);
+  double sum_l2 = 0.0;
+  double svn = 0.0;
+  for (double lam : out_lambdas) {
+    sum_l2 += lam * lam;
+    if (lam > 1e-15) svn -= lam * std::log(lam);
+  }
+  out_svn = svn;
+  out_slin_from_schmidt = std::max(0.0, 1.0 - sum_l2);
+}
+
 std::vector<double> Qprop2eSolver::channel_populations() const {
   const std::size_t n_chan = channels_.size();
   const std::size_t stride = local_Nr_ * cfg_.Nr;
@@ -1696,6 +1930,9 @@ void Qprop2eSolver::save_checkpoint(const std::string& path,
   hdr.current_time = meta.current_time;
   hdr.imag_final_energy = meta.imag_final_energy;
   hdr.max_unitarity_drift = meta.max_unitarity_drift;
+  hdr.pulse_type = static_cast<std::int32_t>(cfg_.pulse);
+  hdr.has_pulse_meta = 1;
+  hdr.n_ramp = cfg_.n_ramp;
 
   std::vector<PackedChan> ctable(n_chan);
   for (std::size_t a = 0; a < n_chan; ++a) {
@@ -1827,6 +2064,13 @@ CheckpointMeta Qprop2eSolver::load_checkpoint(const std::string& path) {
     throw std::runtime_error(
         "Mid-pulse real-time checkpoint restart requires matching (lmax, Lmax)");
   }
+  if (hdr.completed_real_steps > 0 && hdr.has_pulse_meta != 0) {
+    if (hdr.pulse_type != static_cast<std::int32_t>(cfg_.pulse) ||
+        (cfg_.pulse == Pulse2e::TRAPEZOID && std::abs(hdr.n_ramp - cfg_.n_ramp) > 1e-12)) {
+      throw std::runtime_error(
+          "Mid-pulse checkpoint pulse envelope mismatch against solver config");
+    }
+  }
 
   const std::size_t saved_nc = static_cast<std::size_t>(hdr.n_chan);
   std::vector<PackedChan> ctable(saved_nc);
@@ -1938,6 +2182,9 @@ CheckpointMeta Qprop2eSolver::load_checkpoint(const std::string& path) {
   meta.saved_Lmax = hdr.Lmax;
   meta.saved_n_chan = saved_nc;
   meta.has_phi0 = saved_has_phi0;
+  meta.saved_pulse = hdr.pulse_type;
+  meta.has_pulse_meta = (hdr.has_pulse_meta != 0);
+  meta.saved_n_ramp = hdr.n_ramp;
   return meta;
 }
 
@@ -1973,6 +2220,11 @@ Qprop2eResult Qprop2eSolver::run_real_time(std::size_t explicit_steps,
     res.trace.reserve(total_steps / sample_every + 2);
     auto m0 = measure(0.0, true);
     m0.energy = field_free_energy();
+    if (cfg_.vn_every > 0) {
+      std::vector<double> tmp_lams;
+      double slin_unused = 0.0;
+      compute_schmidt_spectrum(cfg_.schmidt_k, tmp_lams, m0.s_vn, slin_unused);
+    }
     res.trace.push_back(m0);
   }
 
@@ -1988,6 +2240,12 @@ Qprop2eResult Qprop2eSolver::run_real_time(std::size_t explicit_steps,
     if (sample_every > 0 && (done_step % sample_every == 0 || done_step == total_steps)) {
       const bool do_ent = (done_step == total_steps) || ((done_step / sample_every) % 4 == 0);
       auto m = measure(static_cast<double>(done_step) * cfg_.dt, do_ent);
+      if (cfg_.vn_every > 0 && done_step < total_steps &&
+          ((done_step / sample_every) % cfg_.vn_every == 0)) {
+        std::vector<double> tmp_lams;
+        double slin_unused = 0.0;
+        compute_schmidt_spectrum(cfg_.schmidt_k, tmp_lams, m.s_vn, slin_unused);
+      }
       max_drift = std::max(max_drift, std::abs(1.0 - m.norm));
       res.trace.push_back(m);
     }
@@ -2027,6 +2285,14 @@ Qprop2eResult Qprop2eSolver::run_real_time(std::size_t explicit_steps,
   res.completed_steps = done_step;
 
   const auto m_fin = measure(static_cast<double>(done_step) * cfg_.dt, true);
+  std::vector<double> fin_lams;
+  double slin_sch = 0.0;
+  compute_schmidt_spectrum(cfg_.schmidt_k, fin_lams, res.final_s_vn, slin_sch);
+  res.final_k_eff = (m_fin.purity > 1e-15) ? (1.0 / m_fin.purity) : 1.0;
+  if (sample_every > 0 && !res.trace.empty() &&
+      std::abs(res.trace.back().t - static_cast<double>(done_step) * cfg_.dt) < 1e-12) {
+    res.trace.back().s_vn = res.final_s_vn;
+  }
   res.final_norm = m_fin.norm;
   res.final_energy = field_free_energy();
   res.final_exch_residual = m_fin.exch_residual;

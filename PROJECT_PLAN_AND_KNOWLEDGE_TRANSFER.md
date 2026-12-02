@@ -95,7 +95,8 @@ Phase 2 同时交付了两套互补的并行双电子求解器：
 | **Test 8** | 1D+1D 关联氦 vs. SAE 强场 800 nm ($E_0=0.14$) HHG 演示 | 基态 **`-2.903628 a.u.`**；纠缠熵 $0.0291 \to 0.0346$；清晰呈现高于 SAE 平台延伸至 $I_0+4.68U_p\,(175\omega_0)$ 与 $I_0+5.53U_p\,(198\omega_0)$ 的关联次级信号 | **PASS** |
 | **Test 9** | `qprop2e` 低内存 $V_{ee}$ 引擎、$\mathcal{O}(1)$ 内存不变性与原生多进程 `-DUSE_MPI` 验证 | `low_mem`+4 域 MPI vs `table` 串行 $\max|\Delta\Psi| = \mathbf{1.39e-14}$；$N_r=480, 28\text{ 通道}$ 辅助内存仅 **`8,568 B`**；4 独立 OS 进程 `-DUSE_MPI` 能量差 `2.71e-14`、纠缠熵差 `2.11e-15` | **PASS** |
 | **Test 10** | 原子级 MPI-IO Checkpoint 变拓扑重启（4 进程 $\to$ 3 进程）与基组扩展 | 4 进程中断保存 $\to$ 3 进程重分片续算 vs 无中断参考：能量差 **`1.91e-14`**、$S_{\rm lin}$ 差 `5.44e-15`、CSV 偶极加速度差 **`1.01e-17`**；$L_{\max}=0\to 3$ 基态扩展能量差 **`0.00e+00`** | **PASS** |
-| **Test 11** | Hartree 屏蔽 SAE、2e Schmidt/$S_{\rm vN}$、区域划分及 `tdse1e_qed` 光–物质 QED 校验 | `--sae-screened` ($\sigma=0.719603$) 精确匹配 He $I_{p,1}=0.90362834$ a.u.（误差 **`3.76e-09`**）；2e 分区之和误差 `6.66e-16`，$S_{\rm vN}: 0.0831\to 0.0870$；`tdse1e_qed` 无吸收幺正误差 `2.79e-13`、OpenMP 与串行差 `0.0`，事后筛选 Wigner 负值 **`-0.3178`** | **PASS** |
+| **Test 11** | Hartree 屏蔽 SAE、2e Schmidt/$S_{\rm vN}$、区域划分及 `tdse1e_qed` 光–物质 QED 校验 | `--sae-screened` ($\sigma=0.719603$) 精确匹配 He $I_{p,1}=0.90362834$ a.u.（误差 **`3.76e-09`**）；2e 分区之和误差 `5.55e-16`，$S_{\rm vN}: 0.0831\to 0.0870$；`tdse1e_qed` 无吸收幺正误差 `2.79e-13`、OpenMP 与串行差 `0.0`，事后筛选 Wigner 负值 **`-0.3178`** | **PASS** |
+| **Test 12** | 3D 梯形双色 MPI 续算、3D 分布式 Schmidt/$S_{\rm vN}$、优超判据桥接及灵晟上机脚本包 | 3D 梯形+双色 3 进程保存 $\to$ 2 进程续算：能量差 **`4.88e-15`**、$S_{\rm vN}$ 差 **`1.85e-15`**、CSV 偶极加速度差 **`1.66e-17`**；3D Schmidt 与 $S_{\rm lin}$ 吻合误差 `2.22e-15`；`tdse1e_qed` 相干态零误报（`-1.11e-16`）而 HHG 事后筛选态阈值优超超界 **`+0.3675`**；打包体积 **`96,878 B`** | **PASS** |
 
 （对应出版级图见 [fig3_phase2_2e_helium_and_hhg.png](file:///home/marcelo-group/Desktop/lineshine-tdse/figures/fig3_phase2_2e_helium_and_hhg.png)、[fig4_optionA_nsdr_scaling_and_sae.png](file:///home/marcelo-group/Desktop/lineshine-tdse/figures/fig4_optionA_nsdr_scaling_and_sae.png) 与 [fig5_optionB_entanglement_and_quantum_light.png](file:///home/marcelo-group/Desktop/lineshine-tdse/figures/fig5_optionB_entanglement_and_quantum_light.png)）
 
@@ -146,14 +147,14 @@ Phase 2 同时交付了两套互补的并行双电子求解器：
 | **综合推荐优先级** | **第一推荐（首篇主打验证论文）** | **并列第一 / 最佳第二篇姊妹篇（亦可直接作为首篇差异化切入）** | 第二阶段跟进 |
 
 ### 6.2 【已率先落地】选项 A + 选项 B 联合先导研究与量子光学新引擎（最新进展）
-在 Rui 拍板“**选项 A 和选项 B 一起推进**”后，团队已完成代码扩展、全套 11 项自动验证及三大联合计算战役（完整通俗图解版讲义 + 给 Marcelo 的英文执行摘要及 2027 H1 LineShine ~155 万核时预算矩阵详见 [**`OPTION_A_AND_B_STUDY_REPORT.md`**](file:///home/marcelo-group/Desktop/lineshine-tdse/OPTION_A_AND_B_STUDY_REPORT.md)）：
+在 Rui 拍板“**选项 A 和选项 B 一起推进**”后，团队已完成代码扩展、全套 12 项自动验证及三大联合计算战役（完整通俗图解版讲义 + 给 Marcelo 的英文执行摘要及 2027 H1 LineShine ~155 万核时预算矩阵详见 [**`OPTION_A_AND_B_STUDY_REPORT.md`**](file:///home/marcelo-group/Desktop/lineshine-tdse/OPTION_A_AND_B_STUDY_REPORT.md)）：
 
 1. **选项 A 成果（[`fig4_optionA_nsdr_scaling_and_sae.png`](file:///home/marcelo-group/Desktop/lineshine-tdse/figures/fig4_optionA_nsdr_scaling_and_sae.png)）**：
    - 在 `tdse2e_1d1d` 中构建严格单势阱 **Hartree 屏蔽 SAE 对照基准**（`--sae-screened`，$\sigma = 0.719605\;\mathrm{a.u.}$ 精确对齐中性氦 $I_{p,1}=0.90362834\;\mathrm{a.u.}$），并在 $\lambda=800\;\mathrm{nm}$、$E_0\in\{0.10,0.12,0.14,0.16\}\;\mathrm{a.u.}$ 四档强度下系统验证：在超越 SAE 截止区 $[I_{p,1}+3.5U_p,\, I_0+5.8U_p]$ 内，真实双电子 HHG 功率稳定增强 **`7.47x–9.21x`**，高频延伸与 McSweeney *et al.* (2026) NSDR 理论双截止律（$I_0+4.68U_p$ 与 $I_0+5.53U_p$）精准吻合。
-   - 在 **全三维 3D+3D `qprop2e` 27 通道**（$N_r=140, \Delta r=0.16, \ell_{\max}=3, L_{\max}=4$）完成 5 周期氦原子强场锚点模拟：基态 $-2.906705\;\mathrm{a.u.}$，低内存 $V_{ee}$ 辅助内存恒定为 **`8,568 B`**，交换对称残差 **`1.08e-15`**，$S_{\rm lin}$ 从 `0.01639` 增至 **`0.02870`**。
+   - 在 **全三维 3D+3D `qprop2e` 27 通道**（$N_r=140, \Delta r=0.16, \ell_{\max}=3, L_{\max}=4$）完成 5 周期氦原子强场锚点模拟：基态 $-2.906705\;\mathrm{a.u.}$，低内存 $V_{ee}$ 辅助内存恒定为 **`8,568 B`**，交换对称残差 **`1.08e-15`**，$S_{\rm lin}$ 从 `0.01639` 增至 **`0.02870`**。同时已为 `qprop2e` / `qprop2e_mpi` 补齐 **`--pulse trapezoid --ramp` 梯形平顶/双色激光脉冲（含断点包络校验）** 与 **分布式 3D Schmidt 谱/$S_{\rm vN}$**，全面适配灵晟超算正式三维平台扫描。
 2. **选项 B 成果（[`fig5_optionB_entanglement_and_quantum_light.png`](file:///home/marcelo-group/Desktop/lineshine-tdse/figures/fig5_optionB_entanglement_and_quantum_light.png)）**：
    - **B1（双电子亚周期纠缠动力学）**：新增子空间迭代 Schmidt 谱分解与空间区域划分（$P_{BB}, P_{BI}, P_{II}$），在 $E_0=0.14\;\mathrm{a.u.}$ 下测得 $S_{\rm vN}(t)$ 在半周期回撞瞬间同步飙升至 `0.1147`，与双连续态尖峰 $P_{II}(t)$（峰值 `2.72e-4`）严丝合缝咬合。
-   - **B2（从头物质–光场 QED 求解器 [`src/tdse1e_qed.cpp`](file:///home/marcelo-group/Desktop/lineshine-tdse/src/tdse1e_qed.cpp)）**：建成 `bin/tdse1e_qed`（二维电子 $\otimes$ Fock 光子数态 Pauli–Fierz 长度规范 ADI 求解器），在 `he_sae` 原子 $Q=3\dots 43$ 谐波全谱扫描中，发现注入**压缩真空态（$r=0.6$）**可使光–物质冯·诺依曼纠缠 $S_{\rm vN}^{\rm ML}$ 暴涨 **`10^6–10^7` 倍**（峰值在 $Q=13$ 达 **`0.0350`**）并在 $Q=11$ 刻出显著 Mandel $Q_M$ 吸收深坑（`1.811 -> 0.963`）；同时对事后筛选的 $Q=15$ 谐波发射态直接重建二维相空间 Wigner 函数，观测到显著量子负值 **`W_min = -0.3146 < 0`**（接近理想单光子态极限 $-1/\pi \approx -0.3183$，全相空间积分 `0.99995`）。
+   - **B2（从头物质–光场 QED 求解器 [`src/tdse1e_qed.cpp`](file:///home/marcelo-group/Desktop/lineshine-tdse/src/tdse1e_qed.cpp) 与优超判据联动）**：建成 `bin/tdse1e_qed`，在 `he_sae` 原子 $Q=3\dots 43$ 谐波全谱扫描中，发现注入**压缩真空态（$r=0.6$）**可使光–物质冯·诺依曼纠缠 $S_{\rm vN}^{\rm ML}$ 暴涨 **`10^6–10^7` 倍**（峰值在 $Q=13$ 达 **`0.0350`**）并在 $Q=11$ 刻出显著 Mandel $Q_M$ 吸收深坑（`1.811 -> 0.963`）；同时对事后筛选的 $Q=15$ 谐波发射态重建二维相空间 Wigner 函数并接入 [`analyze_qed_majorization.py`](file:///home/marcelo-group/Desktop/lineshine-tdse/scripts/analyze_qed_majorization.py)，实测 **`W_min = -0.3146 < 0`** 且**能量受限位移阈值探测器优超超界 `+0.3630`**（[`optionB_majorization_Q15.json`](file:///home/marcelo-group/Desktop/lineshine-tdse/results/optionB_majorization_Q15.json)），实现主线 1 与主线 2 物理判据闭环。
 
 ---
 
@@ -166,19 +167,19 @@ Phase 2 同时交付了两套互补的并行双电子求解器：
 - [`OPTION_A_AND_B_STUDY_REPORT.md`](file:///home/marcelo-group/Desktop/lineshine-tdse/OPTION_A_AND_B_STUDY_REPORT.md)：选项 A + B 成果总报告（含 Rui 的零基础中文图解讲义 + 给 Marcelo 的英文执行简报与 LineShine 机时分配方案）。
 - [`include/numerov_linalg.hpp`](file:///home/marcelo-group/Desktop/lineshine-tdse/include/numerov_linalg.hpp)：4 阶 Numerov/Simpson 径向算符、Kato 尖点修正、硬件 FTZ/DAZ、`fast_inv_cplx`、Wigner-$3j$/Clebsch–Gordan/Gaunt 符号、Jacobi 及 Hermitian 本征分解（`hermitian_eigenvalues_desc`）。
 - [`include/qprop1e.hpp`](file:///home/marcelo-group/Desktop/lineshine-tdse/include/qprop1e.hpp)、[`src/qprop1e_core.cpp`](file:///home/marcelo-group/Desktop/lineshine-tdse/src/qprop1e_core.cpp)、[`src/main_1e.cpp`](file:///home/marcelo-group/Desktop/lineshine-tdse/src/main_1e.cpp)：Phase 1 单电子并行引擎（`serial` / `omp_exact` / `parity_split` + MPI Halo 接口）。
-- [`include/qprop2e.hpp`](file:///home/marcelo-group/Desktop/lineshine-tdse/include/qprop2e.hpp)、[`src/qprop2e_core.cpp`](file:///home/marcelo-group/Desktop/lineshine-tdse/src/qprop2e_core.cpp)、[`src/main_2e.cpp`](file:///home/marcelo-group/Desktop/lineshine-tdse/src/main_2e.cpp)：Phase 2 3D+3D 耦合分波双电子 TDSE 求解器（含 `--core-radius` 空间分区输出）。
+- [`include/qprop2e.hpp`](file:///home/marcelo-group/Desktop/lineshine-tdse/include/qprop2e.hpp)、[`src/qprop2e_core.cpp`](file:///home/marcelo-group/Desktop/lineshine-tdse/src/qprop2e_core.cpp)、[`src/main_2e.cpp`](file:///home/marcelo-group/Desktop/lineshine-tdse/src/main_2e.cpp)：Phase 2 3D+3D 耦合分波双电子 TDSE 求解器（含 `--pulse trapezoid`/双色脉冲、分布式 Schmidt/$S_{\rm vN}$ 与 `--core-radius` 空间分区输出）。
 - [`src/tdse2e_1d1d.cpp`](file:///home/marcelo-group/Desktop/lineshine-tdse/src/tdse2e_1d1d.cpp)：Phase 2 1D+1D 关联氦（$b^2=0.328$）、Hartree 屏蔽 SAE 对照（`--sae-screened`）及 Schmidt/$S_{\rm vN}$ 分析器。
-- [`src/tdse1e_qed.cpp`](file:///home/marcelo-group/Desktop/lineshine-tdse/src/tdse1e_qed.cpp)：Option B 从头电子–Fock 光子 QED TDSE 与二维 Laguerre Wigner 成像求解器（`bin/tdse1e_qed`）。
-- [`tests/run_verification_suite.py`](file:///home/marcelo-group/Desktop/lineshine-tdse/tests/run_verification_suite.py) 与 [`tests/mock_mpi/mpi.h`](file:///home/marcelo-group/Desktop/lineshine-tdse/tests/mock_mpi/mpi.h)：全部 11 项自动化物理、多进程 `-DUSE_MPI`、Checkpoint 断点续算与 QED/Wigner 验证套件。
+- [`src/tdse1e_qed.cpp`](file:///home/marcelo-group/Desktop/lineshine-tdse/src/tdse1e_qed.cpp) 与 [`scripts/analyze_qed_majorization.py`](file:///home/marcelo-group/Desktop/lineshine-tdse/scripts/analyze_qed_majorization.py)：Option B 从头电子–Fock 光子 QED TDSE、二维 Laguerre Wigner 成像与能量受限优超判据分析器。
+- [`tests/run_verification_suite.py`](file:///home/marcelo-group/Desktop/lineshine-tdse/tests/run_verification_suite.py) 与 [`tests/mock_mpi/mpi.h`](file:///home/marcelo-group/Desktop/lineshine-tdse/tests/mock_mpi/mpi.h)：全部 12 项自动化物理、多进程 `-DUSE_MPI`、Checkpoint 断点续算、3D Schmidt、QED/Wigner 与优超判据验证套件。
 - [`scripts/run_benchmarks.py`](file:///home/marcelo-group/Desktop/lineshine-tdse/scripts/run_benchmarks.py)、[`scripts/generate_figures.py`](file:///home/marcelo-group/Desktop/lineshine-tdse/scripts/generate_figures.py)、[`scripts/run_option_ab_study.py`](file:///home/marcelo-group/Desktop/lineshine-tdse/scripts/run_option_ab_study.py)、[`scripts/generate_option_ab_figures.py`](file:///home/marcelo-group/Desktop/lineshine-tdse/scripts/generate_option_ab_figures.py)：性能扩展标定、选项 A+B 联合仿真战役与五张出版级图表（`fig1–fig5`）生成器。
-- [`scripts/lineshine_build.sh`](file:///home/marcelo-group/Desktop/lineshine-tdse/scripts/lineshine_build.sh)、[`scripts/lineshine_slurm_304core.sh`](file:///home/marcelo-group/Desktop/lineshine-tdse/scripts/lineshine_slurm_304core.sh)：深圳超算 LineShine Armv9 节点编译与 SLURM 提交脚本。
+- [`scripts/package_for_lineshine.sh`](file:///home/marcelo-group/Desktop/lineshine-tdse/scripts/package_for_lineshine.sh)、[`scripts/lineshine_preflight.sh`](file:///home/marcelo-group/Desktop/lineshine-tdse/scripts/lineshine_preflight.sh)、[`scripts/lineshine_build.sh`](file:///home/marcelo-group/Desktop/lineshine-tdse/scripts/lineshine_build.sh)、[`scripts/lineshine_slurm_304core.sh`](file:///home/marcelo-group/Desktop/lineshine-tdse/scripts/lineshine_slurm_304core.sh)、[`scripts/lineshine_trial_scaling_1216c.sh`](file:///home/marcelo-group/Desktop/lineshine-tdse/scripts/lineshine_trial_scaling_1216c.sh)：深圳超算灵晟（LineShine）离线打包、登录节点体检、Armv9 无净化编译与 1–4 节点（1,216 核）试用提交全套脚本。
 
 ### 7.2 常用一键命令（须严格单条顺序执行以适配 14 GiB 本机内存）
 ```bash
 # 1. 本地编译（g++ + OpenMP + FTZ/DAZ + -fcx-limited-range，含 qprop1e/qprop2e/tdse2e_1d1d/tdse1e_qed）
 make clean && make all
 
-# 2. 运行全部 11 项物理、MPI、断点续算与 QED 验证测试
+# 2. 运行全部 12 项物理、MPI、断点续算、3D Schmidt、QED 与优超验证测试
 /home/marcelo-group/miniconda3/envs/quantumcomputing/bin/python tests/run_verification_suite.py
 
 # 3. 运行 1..20 线程强/弱扩展测试与 fig1-fig3
@@ -189,11 +190,15 @@ make clean && make all
 /home/marcelo-group/miniconda3/envs/quantumcomputing/bin/python scripts/run_option_ab_study.py
 /home/marcelo-group/miniconda3/envs/quantumcomputing/bin/python scripts/generate_option_ab_figures.py
 
-# 5. 深圳超算 LineShine 上机编译与提交作业（在超算登录节点执行）
+# 5. 深圳超算灵晟（LineShine）离线打包、登录体检、编译与 1-4 节点试用提交
+bash scripts/package_for_lineshine.sh
+# （scp 上传并解压后在灵晟登录节点依次执行：）
+bash scripts/lineshine_preflight.sh
 bash scripts/lineshine_build.sh
-sbatch scripts/lineshine_slurm_304core.sh
+bash scripts/lineshine_trial_scaling_1216c.sh --submit <PARTITION>
 ```
 
 ### 7.3 LineShine 上机落地清单（工程障碍已全部扫清，拿到账号即可直接执行）
-1. 在超算登录节点运行 `lscpu`、`bash scripts/lineshine_build.sh`（自动编译 `bin/qprop1e_mpi` 与 `bin/qprop2e_mpi`），提交单节点 1–304 核及 4–16 节点基准作业，核对单节点 NUMA 域划分（`8 ranks × 38 threads`）的实际通信与内存带宽效率。
-2. 先用 `Lmax=0` 弛豫并保存高精度氦基态 `he_gs.ckpt`，再通过 `--load-ckpt he_gs.ckpt --save-ckpt run.ckpt --ckpt-every 500 --max-wall-sec ...` 全量投产 Marcelo 选定的选项 A / B / C 论文计算！
+1. 本地运行 `bash scripts/package_for_lineshine.sh` 生成约 `96 KB` 的干净源码压缩包，关闭 Clash `TUN` 并连上超算 VPN 后 `scp` 上传。
+2. 在灵晟登录节点解压并执行 `bash scripts/lineshine_preflight.sh` 查清真实 SLURM 分区名与编译器模块，随后执行 `bash scripts/lineshine_build.sh`（自动识别 GCC/毕昇 + HMPI/OpenMPI）与 `bash scripts/lineshine_trial_scaling_1216c.sh --submit <PARTITION>` 完成 1–4 节点（304–1,216 核）基准标定。
+3. 先用 `Lmax=0` 弛豫并保存高精度氦基态 `he_gs.ckpt`，再通过 `--load-ckpt he_gs.ckpt --pulse trapezoid --ramp 1 --save-ckpt run.ckpt --ckpt-every 500 --max-wall-sec ...` 全量投产 Marcelo 选定的选项 A / B 论文计算！

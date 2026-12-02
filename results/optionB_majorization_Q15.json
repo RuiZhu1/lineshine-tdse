@@ -1,0 +1,348 @@
+{
+  "dim_Nph": 36,
+  "mean_n": 1.0134177635238912,
+  "purity": 1.0,
+  "fock_majorization_vs_thermal_excess": 0.48993366192113436,
+  "fock_majorization_vs_thermal_min_diff": 3.3306690738754696e-16,
+  "fock_majorization_vs_coherent_excess": 0.6187549555410206,
+  "fock_majorization_vs_coherent_min_diff": 0.0,
+  "strictly_majorizes_thermal": true,
+  "strictly_majorizes_coherent": true,
+  "violates_fock_coh_majorization": true,
+  "max_threshold_majorization_excess": 0.3629762900475638,
+  "optimal_beta_abs": 0.0,
+  "optimal_beta_theta": 0.0,
+  "optimal_pclick_state": 1.0,
+  "optimal_pclick_classical_bound": 0.6370237099524362,
+  "violates_displaced_threshold_bound": true,
+  "radial_profile": [
+    {
+      "beta_abs": 0.0,
+      "min_q0_state": 0.0,
+      "classical_min_q0": 0.3629762900475638,
+      "max_pclick_state": 1.0,
+      "classical_max_pclick": 0.6370237099524362,
+      "threshold_majorization_excess": 0.3629762900475638
+    },
+    {
+      "beta_abs": 0.04,
+      "min_q0_state": 0.0015657323657852146,
+      "classical_min_q0": 0.33435476278380677,
+      "max_pclick_state": 0.9984342676342148,
+      "classical_max_pclick": 0.6656452372161932,
+      "threshold_majorization_excess": 0.33278903041802155
+    },
+    {
+      "beta_abs": 0.08,
+      "min_q0_state": 0.0061920289829324,
+      "classical_min_q0": 0.30700611659401766,
+      "max_pclick_state": 0.9938079710170676,
+      "classical_max_pclick": 0.6929938834059823,
+      "threshold_majorization_excess": 0.30081408761108525
+    },
+    {
+      "beta_abs": 0.12,
+      "min_q0_state": 0.013730002379119656,
+      "classical_min_q0": 0.2809938404516151,
+      "max_pclick_state": 0.9862699976208803,
+      "classical_max_pclick": 0.719006159548385,
+      "threshold_majorization_excess": 0.26726383807249543
+    },
+    {
+      "beta_abs": 0.16,
+      "min_q0_state": 0.023977438659394744,
+      "classical_min_q0": 0.2563638762440849,
+      "max_pclick_state": 0.9760225613406053,
+      "classical_max_pclick": 0.743636123755915,
+      "threshold_majorization_excess": 0.23238643758469016
+    },
+    {
+      "beta_abs": 0.2,
+      "min_q0_state": 0.036684030110255304,
+      "classical_min_q0": 0.23314554254746533,
+      "max_pclick_state": 0.9633159698897447,
+      "classical_max_pclick": 0.7668544574525347,
+      "threshold_majorization_excess": 0.19646151243721002
+    },
+    {
+      "beta_abs": 0.24,
+      "min_q0_state": 0.05155766232903923,
+      "classical_min_q0": 0.21135263248926148,
+      "max_pclick_state": 0.9484423376709608,
+      "classical_max_pclick": 0.7886473675107385,
+      "threshold_majorization_excess": 0.15979497016022226
+    },
+    {
+      "beta_abs": 0.28,
+      "min_q0_state": 0.0682715673289095,
+      "classical_min_q0": 0.19098465039085785,
+      "max_pclick_state": 0.9317284326710905,
+      "classical_max_pclick": 0.8090153496091421,
+      "threshold_majorization_excess": 0.12271308306194835
+    },
+    {
+      "beta_abs": 0.32,
+      "min_q0_state": 0.08647213226136605,
+      "classical_min_q0": 0.17202815206491456,
+      "max_pclick_state": 0.9135278677386339,
+      "classical_max_pclick": 0.8279718479350855,
+      "threshold_majorization_excess": 0.08555601980354852
+    },
+    {
+      "beta_abs": 0.36,
+      "min_q0_state": 0.10578713893788028,
+      "classical_min_q0": 0.1544581546650213,
+      "max_pclick_state": 0.8942128610621197,
+      "classical_max_pclick": 0.8455418453349787,
+      "threshold_majorization_excess": 0.048671015727141026
+    },
+    {
+      "beta_abs": 0.4,
+      "min_q0_state": 0.12583420256425584,
+      "classical_min_q0": 0.1382395837392445,
+      "max_pclick_state": 0.8741657974357442,
+      "classical_max_pclick": 0.8617604162607555,
+      "threshold_majorization_excess": 0.012405381174988656
+    },
+    {
+      "beta_abs": 0.44,
+      "min_q0_state": 0.14622917906379812,
+      "classical_min_q0": 0.12332872750890525,
+      "max_pclick_state": 0.8537708209362018,
+      "classical_max_pclick": 0.8766712724910948,
+      "threshold_majorization_excess": -0.02290045155489287
+    },
+    {
+      "beta_abs": 0.48,
+      "min_q0_state": 0.16659431879666844,
+      "classical_min_q0": 0.10967467125438683,
+      "max_pclick_state": 0.8334056812033316,
+      "classical_max_pclick": 0.8903253287456132,
+      "threshold_majorization_excess": -0.05691964754228161
+    },
+    {
+      "beta_abs": 0.52,
+      "min_q0_state": 0.1865659598411468,
+      "classical_min_q0": 0.09722068791390968,
+      "max_pclick_state": 0.8134340401588532,
+      "classical_max_pclick": 0.9027793120860903,
+      "threshold_majorization_excess": -0.08934527192723711
+    },
+    {
+      "beta_abs": 0.56,
+      "min_q0_state": 0.20580157549765868,
+      "classical_min_q0": 0.08590556446391598,
+      "max_pclick_state": 0.7941984245023413,
+      "classical_max_pclick": 0.914094435536084,
+      "threshold_majorization_excess": -0.1198960110337427
+    },
+    {
+      "beta_abs": 0.6,
+      "min_q0_state": 0.2239860173111786,
+      "classical_min_q0": 0.07566484723179583,
+      "max_pclick_state": 0.7760139826888214,
+      "classical_max_pclick": 0.9243351527682042,
+      "threshold_majorization_excess": -0.14832117007938278
+    },
+    {
+      "beta_abs": 0.64,
+      "min_q0_state": 0.24082851863256644,
+      "classical_min_q0": 0.06643199288319374,
+      "max_pclick_state": 0.7591714813674335,
+      "classical_max_pclick": 0.9335680071168062,
+      "threshold_majorization_excess": -0.1743965257493727
+    },
+    {
+      "beta_abs": 0.68,
+      "min_q0_state": 0.25608685253469415,
+      "classical_min_q0": 0.05813941532897119,
+      "max_pclick_state": 0.7439131474653058,
+      "classical_max_pclick": 0.9418605846710288,
+      "threshold_majorization_excess": -0.19794743720572297
+    },
+    {
+      "beta_abs": 0.72,
+      "min_q0_state": 0.26955777783419504,
+      "classical_min_q0": 0.050719422126731695,
+      "max_pclick_state": 0.7304422221658049,
+      "classical_max_pclick": 0.9492805778732682,
+      "threshold_majorization_excess": -0.21883835570746335
+    },
+    {
+      "beta_abs": 0.76,
+      "min_q0_state": 0.2810782784753417,
+      "classical_min_q0": 0.04410503703929223,
+      "max_pclick_state": 0.7189217215246583,
+      "classical_max_pclick": 0.9558949629607078,
+      "threshold_majorization_excess": -0.2369732414360495
+    },
+    {
+      "beta_abs": 0.8,
+      "min_q0_state": 0.290528664624588,
+      "classical_min_q0": 0.03823070820373162,
+      "max_pclick_state": 0.7094713353754121,
+      "classical_max_pclick": 0.9617692917962684,
+      "threshold_majorization_excess": -0.2522979564208564
+    },
+    {
+      "beta_abs": 0.84,
+      "min_q0_state": 0.29783248539191554,
+      "classical_min_q0": 0.033032903821202296,
+      "max_pclick_state": 0.7021675146080845,
+      "classical_max_pclick": 0.9669670961787977,
+      "threshold_majorization_excess": -0.26479958157071326
+    },
+    {
+      "beta_abs": 0.88,
+      "min_q0_state": 0.30295544342103814,
+      "classical_min_q0": 0.028450599375843873,
+      "max_pclick_state": 0.6970445565789618,
+      "classical_max_pclick": 0.9715494006241562,
+      "threshold_majorization_excess": -0.27450484404519426
+    },
+    {
+      "beta_abs": 0.92,
+      "min_q0_state": 0.3059034047843658,
+      "classical_min_q0": 0.0244256621208618,
+      "max_pclick_state": 0.6940965952156342,
+      "classical_max_pclick": 0.9755743378791382,
+      "threshold_majorization_excess": -0.281477742663504
+    },
+    {
+      "beta_abs": 0.96,
+      "min_q0_state": 0.3067196175063069,
+      "classical_min_q0": 0.02090313993335465,
+      "max_pclick_state": 0.6932803824936931,
+      "classical_max_pclick": 0.9790968600666453,
+      "threshold_majorization_excess": -0.28581647757295225
+    },
+    {
+      "beta_abs": 1.0,
+      "min_q0_state": 0.3054812669368721,
+      "classical_min_q0": 0.01783146264957322,
+      "max_pclick_state": 0.694518733063128,
+      "classical_max_pclick": 0.9821685373504268,
+      "threshold_majorization_excess": -0.2876498042872989
+    },
+    {
+      "beta_abs": 1.04,
+      "min_q0_state": 0.3022955059415098,
+      "classical_min_q0": 0.015162564670496918,
+      "max_pclick_state": 0.6977044940584902,
+      "classical_max_pclick": 0.9848374353295031,
+      "threshold_majorization_excess": -0.28713294127101285
+    },
+    {
+      "beta_abs": 1.08,
+      "min_q0_state": 0.29729510250437957,
+      "classical_min_q0": 0.012851938002265544,
+      "max_pclick_state": 0.7027048974956205,
+      "classical_max_pclick": 0.9871480619977344,
+      "threshold_majorization_excess": -0.28444316450211404
+    },
+    {
+      "beta_abs": 1.12,
+      "min_q0_state": 0.29063384709233403,
+      "classical_min_q0": 0.010858625000426518,
+      "max_pclick_state": 0.709366152907666,
+      "classical_max_pclick": 0.9891413749995734,
+      "threshold_majorization_excess": -0.2797752220919075
+    },
+    {
+      "beta_abs": 1.16,
+      "min_q0_state": 0.28248185739296156,
+      "classical_min_q0": 0.009145159957627639,
+      "max_pclick_state": 0.7175181426070385,
+      "classical_max_pclick": 0.9908548400423723,
+      "threshold_majorization_excess": -0.2733366974353339
+    },
+    {
+      "beta_abs": 1.2,
+      "min_q0_state": 0.27302090935575696,
+      "classical_min_q0": 0.007677468349324052,
+      "max_pclick_state": 0.726979090644243,
+      "classical_max_pclick": 0.992322531650676,
+      "threshold_majorization_excess": -0.2653434410064329
+    },
+    {
+      "beta_abs": 1.24,
+      "min_q0_state": 0.26243991146786055,
+      "classical_min_q0": 0.006424732069363351,
+      "max_pclick_state": 0.7375600885321394,
+      "classical_max_pclick": 0.9935752679306367,
+      "threshold_majorization_excess": -0.2560151793984972
+    },
+    {
+      "beta_abs": 1.28,
+      "min_q0_state": 0.2509306245906148,
+      "classical_min_q0": 0.005359228383889194,
+      "max_pclick_state": 0.7490693754093851,
+      "classical_max_pclick": 0.9946407716161108,
+      "threshold_majorization_excess": -0.24557139620672563
+    },
+    {
+      "beta_abs": 1.32,
+      "min_q0_state": 0.238683713210365,
+      "classical_min_q0": 0.00445614964261177,
+      "max_pclick_state": 0.761316286789635,
+      "classical_max_pclick": 0.9955438503573882,
+      "threshold_majorization_excess": -0.23422756356775323
+    },
+    {
+      "beta_abs": 1.36,
+      "min_q0_state": 0.2258851963575159,
+      "classical_min_q0": 0.0036934100429221054,
+      "max_pclick_state": 0.7741148036424841,
+      "classical_max_pclick": 0.9963065899570779,
+      "threshold_majorization_excess": -0.22219178631459377
+    },
+    {
+      "beta_abs": 1.4000000000000001,
+      "min_q0_state": 0.21271334843407952,
+      "classical_min_q0": 0.003051444972863557,
+      "max_pclick_state": 0.7872866515659205,
+      "classical_max_pclick": 0.9969485550271364,
+      "threshold_majorization_excess": -0.20966190346121596
+    },
+    {
+      "beta_abs": 1.44,
+      "min_q0_state": 0.19933608241933057,
+      "classical_min_q0": 0.0025130076880518337,
+      "max_pclick_state": 0.8006639175806695,
+      "classical_max_pclick": 0.9974869923119482,
+      "threshold_majorization_excess": -0.19682307473127875
+    },
+    {
+      "beta_abs": 1.48,
+      "min_q0_state": 0.1859088309776344,
+      "classical_min_q0": 0.002062967325690544,
+      "max_pclick_state": 0.8140911690223656,
+      "classical_max_pclick": 0.9979370326743094,
+      "threshold_majorization_excess": -0.18384586365194383
+    },
+    {
+      "beta_abs": 1.52,
+      "min_q0_state": 0.17257292536274801,
+      "classical_min_q0": 0.0016881115423107323,
+      "max_pclick_state": 0.827427074637252,
+      "classical_max_pclick": 0.9983118884576893,
+      "threshold_majorization_excess": -0.17088481382043727
+    },
+    {
+      "beta_abs": 1.56,
+      "min_q0_state": 0.159454458088454,
+      "classical_min_q0": 0.0013769563933818966,
+      "max_pclick_state": 0.840545541911546,
+      "classical_max_pclick": 0.9986230436066181,
+      "threshold_majorization_excess": -0.1580775016950721
+    },
+    {
+      "beta_abs": 1.6,
+      "min_q0_state": 0.14666360340005075,
+      "classical_min_q0": 0.0011195654615320865,
+      "max_pclick_state": 0.8533363965999492,
+      "classical_max_pclick": 0.9988804345384679,
+      "threshold_majorization_excess": -0.14554403793851867
+    }
+  ]
+}
