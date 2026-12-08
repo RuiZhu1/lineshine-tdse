@@ -9,7 +9,7 @@
 ### 1.1 前期往来背景（与 Prof. Marcelo F. Ciappina 的约定）
 1. **两条并行的科研主线**：
    - **主线 1（论文收尾，位于上层仓库）**：《*Energy-Constrained Majorization Witnesses of Nonclassical Light with Displaced Threshold Detectors*》（Rui Zhu 与 Marcelo Ciappina，J. Phys. B 投稿版本）。上层 Git 仓库 [quantum-light-majorization](file:///home/marcelo-group/Desktop/quantum-light-majorization) 通过 GitHub 与 Overleaf 同步，已通过 `.git/info/exclude` 排除 `/lineshine-tdse/`，**严禁污染或改动上层仓库**。
-   - **主线 2（本项目，即 `lineshine-tdse`）**：面向国家超级计算深圳中心（NSCCSZ）**LineShine（304 核 Armv9 LX2 纯 CPU 超算节点）** 的单电子 `Qprop` 时间演化并行化改造（Phase 1）与从头全三维耦合分波双电子时间依赖薛定谔方程（2e-TDSE）求解器原型（Phase 2）。
+   - **主线 2（本项目，即 `lineshine-tdse`）**：面向国家超级计算深圳中心（NSCCSZ）**LineShine“灵晟”二期（单计算节点 `2 × LX2 = 608` 核 ARMv8+SVE 纯 CPU，其中 `592` 计算核 + `16` 隔离系统核，Donau 多瑙调度器 + `HPCKit 25.2.1` + `HMPI 2.3.0`）** 的单电子 `Qprop` 时间演化并行化改造（Phase 1）与从头全三维耦合分波双电子时间依赖薛定谔方程（2e-TDSE）求解器原型（Phase 2）。（注：2026-12-09 已获批 1 个月免费试用额度 `80,000` 核时、`1,216` 核 = `2` 满载节点、`300 GB` 存储。）
 2. **关键时间线与经费约束**：
    - **2025/2026 年 12 月 2–5 日（北京）、12 月 8–13 日（东莞）**：Marcelo 出差，返程后先对主线 1 手稿做最后润色，随后拍板主线 2 的第一篇双电子 TDSE 论文物理突破口。
    - **2027 年上半年**：必须在 **2027 H1 前用完约 100,000 RMB（10 万元）深圳超算机时经费**（按科研优惠单价 ~`0.04–0.08 RMB / core-hour` 估算，合 **`1.25 × 10^6` 至 `2.50 × 10^6` 核时**）。
@@ -63,8 +63,9 @@
 | **Test 2** | Mode 34 并行等价性、4 域 Halo 仿真与时间收敛阶 | $N_r=1000, L=24$ 及 $\Delta t \in \{0.08, 0.04, 0.02\}$ | `omp_exact` vs `serial` $\max|\Delta\Psi| = \mathbf{0}$；4 域 MPI Halo 能量差 `7.94e-15`；$\Delta t$ 减半误差比 **`0.250, 0.250`**（严格 $\mathcal{O}(\Delta t^2)$） | **PASS** |
 | **Test 3** | Mode 44 圆偏振共振 Rabi 振荡 (BK2006 Sec. 4.5) | $\omega=0.375, \hat E=0.003774, L=4, 26000\text{ 步}$ | $\Omega_R = 3.9759\times 10^{-3}$，最小基态布居 `4.863e-04`（近完整 $1s \to 2p_{-1}$ 反转），vs 解析解 RMS `1.79e-03`，`omp` vs `serial = 0` | **PASS** |
 | **Test 4** | Mode 34 800 nm 强场梯形脉冲 HHG 截止律 | $I=10^{14}\;\mathrm{W/cm^2}, 10\text{ 周期}, N_r=1800, L=36$ | 精确复现理论截止阶数 $I_p+3.17U_p = \mathbf{21.00\,\omega_0}$，平台奇偶谐波比 **`366.1x`**，截止后跌落 **`4891x`** | **PASS** |
+| **Phase-1 专项验收** | 导师 Marcelo 24 周期平顶纯奇次 HHG + 全程 `Norm(t)` + 三后端等价性（[`run_marcelo_qprop1e_validation.py`](file:///home/marcelo-group/Desktop/lineshine-tdse/scripts/run_marcelo_qprop1e_validation.py)） | $I=7.11\times 10^{13}\;\mathrm{W/cm^2}, 4\text{--}16\text{--}4\text{ 梯形}, N_r=1800, L=36$ | 无吸收 6 周期幺正漂移 **`7.11e-12`**；24 周期吸收 `Norm(t)` 平滑维持在 **`[0.9509, 1.0000]`**；平顶 Blackman 谱中位奇偶比 **`7.31e4x`**（$H_{13}/H_{14}=\mathbf{1.36\times 10^5\times}$，零偶次峰）；`omp_exact` vs `serial` = **`0.0`**，4 域 MPI vs OpenMP = **`0.0`** | **PASS** |
 
-（对应出版级验证图见 [fig1_phase1_qprop1e_validation.png](file:///home/marcelo-group/Desktop/lineshine-tdse/figures/fig1_phase1_qprop1e_validation.png)）
+（对应出版级验证图见 [fig1_phase1_qprop1e_validation.png](file:///home/marcelo-group/Desktop/lineshine-tdse/figures/fig1_phase1_qprop1e_validation.png) 与导师专项验收图 [fig6_marcelo_qprop1e_strict_validation.png](file:///home/marcelo-group/Desktop/lineshine-tdse/figures/fig6_marcelo_qprop1e_strict_validation.png)）
 
 ---
 
@@ -172,7 +173,7 @@ Phase 2 同时交付了两套互补的并行双电子求解器：
 - [`src/tdse1e_qed.cpp`](file:///home/marcelo-group/Desktop/lineshine-tdse/src/tdse1e_qed.cpp) 与 [`scripts/analyze_qed_majorization.py`](file:///home/marcelo-group/Desktop/lineshine-tdse/scripts/analyze_qed_majorization.py)：Option B 从头电子–Fock 光子 QED TDSE、二维 Laguerre Wigner 成像与能量受限优超判据分析器。
 - [`tests/run_verification_suite.py`](file:///home/marcelo-group/Desktop/lineshine-tdse/tests/run_verification_suite.py) 与 [`tests/mock_mpi/mpi.h`](file:///home/marcelo-group/Desktop/lineshine-tdse/tests/mock_mpi/mpi.h)：全部 12 项自动化物理、多进程 `-DUSE_MPI`、Checkpoint 断点续算、3D Schmidt、QED/Wigner 与优超判据验证套件。
 - [`scripts/run_benchmarks.py`](file:///home/marcelo-group/Desktop/lineshine-tdse/scripts/run_benchmarks.py)、[`scripts/generate_figures.py`](file:///home/marcelo-group/Desktop/lineshine-tdse/scripts/generate_figures.py)、[`scripts/run_option_ab_study.py`](file:///home/marcelo-group/Desktop/lineshine-tdse/scripts/run_option_ab_study.py)、[`scripts/generate_option_ab_figures.py`](file:///home/marcelo-group/Desktop/lineshine-tdse/scripts/generate_option_ab_figures.py)：性能扩展标定、选项 A+B 联合仿真战役与五张出版级图表（`fig1–fig5`）生成器。
-- [`scripts/package_for_lineshine.sh`](file:///home/marcelo-group/Desktop/lineshine-tdse/scripts/package_for_lineshine.sh)、[`scripts/lineshine_preflight.sh`](file:///home/marcelo-group/Desktop/lineshine-tdse/scripts/lineshine_preflight.sh)、[`scripts/lineshine_build.sh`](file:///home/marcelo-group/Desktop/lineshine-tdse/scripts/lineshine_build.sh)、[`scripts/lineshine_slurm_304core.sh`](file:///home/marcelo-group/Desktop/lineshine-tdse/scripts/lineshine_slurm_304core.sh)、[`scripts/lineshine_trial_scaling_1216c.sh`](file:///home/marcelo-group/Desktop/lineshine-tdse/scripts/lineshine_trial_scaling_1216c.sh)：深圳超算灵晟（LineShine）离线打包、登录节点体检、Armv9 无净化编译与 1–4 节点（1,216 核）试用提交全套脚本。
+- [`scripts/package_for_lineshine.sh`](file:///home/marcelo-group/Desktop/lineshine-tdse/scripts/package_for_lineshine.sh)、[`scripts/lineshine_preflight.sh`](file:///home/marcelo-group/Desktop/lineshine-tdse/scripts/lineshine_preflight.sh)、[`scripts/lineshine_build.sh`](file:///home/marcelo-group/Desktop/lineshine-tdse/scripts/lineshine_build.sh)、[`scripts/lineshine_donau_marcelo_qprop1e.sh`](file:///home/marcelo-group/Desktop/lineshine-tdse/scripts/lineshine_donau_marcelo_qprop1e.sh)、[`scripts/lineshine_donau_trial_1216c.sh`](file:///home/marcelo-group/Desktop/lineshine-tdse/scripts/lineshine_donau_trial_1216c.sh)、[`scripts/run_marcelo_qprop1e_validation.py`](file:///home/marcelo-group/Desktop/lineshine-tdse/scripts/run_marcelo_qprop1e_validation.py)：深圳超算灵晟（LineShine）离线打包（严格排除 `.env*`/密钥）、登录节点体检、HPCKit 25.2.1 交叉目标编译（`-march=armv8-a+sve`）、Donau（`#DSUB` + `isolcpu` 核隔离安全 `rankfile`）1–2 节点（608–1,216 核）验证与扩展启动全套脚本，以及导师 Marcelo Phase-1 纯奇次谐波/`Norm(t)`/串并行等价性专项验收脚本（旧版 SLURM 参考模板 `lineshine_slurm_304core.sh` / `lineshine_trial_scaling_1216c.sh` 保留备查）。
 
 ### 7.2 常用一键命令（须严格单条顺序执行以适配 14 GiB 本机内存）
 ```bash
@@ -190,15 +191,20 @@ make clean && make all
 /home/marcelo-group/miniconda3/envs/quantumcomputing/bin/python scripts/run_option_ab_study.py
 /home/marcelo-group/miniconda3/envs/quantumcomputing/bin/python scripts/generate_option_ab_figures.py
 
-# 5. 深圳超算灵晟（LineShine）离线打包、登录体检、编译与 1-4 节点试用提交
+# 5. 运行导师 Marcelo Phase-1 严格 Qprop 1e 验收（24 周期纯奇次谐波 + Norm(t) + 串并行/4-MPI 等价性 -> fig6）
+/home/marcelo-group/miniconda3/envs/quantumcomputing/bin/python scripts/run_marcelo_qprop1e_validation.py --threads 12
+
+# 6. 深圳超算灵晟（LineShine，Donau 调度器 + 608 核 2xLX2 节点）离线打包、登录体检、编译与 1-2 节点试用提交
 bash scripts/package_for_lineshine.sh
-# （scp 上传并解压后在灵晟登录节点依次执行：）
+# （连接天融信 Topsec VPN gmvpn.nsccsz.cn:44443，加载仓库外 ~/.config/lineshine/.env 并 scp 上传解压后，在灵晟登录节点执行：）
+dlogin && dqueue
 bash scripts/lineshine_preflight.sh
 bash scripts/lineshine_build.sh
-bash scripts/lineshine_trial_scaling_1216c.sh --submit <PARTITION>
+bash scripts/lineshine_donau_trial_1216c.sh --submit-marcelo <YOUR_QUEUE>
+bash scripts/lineshine_donau_trial_1216c.sh --submit-scaling <YOUR_QUEUE>
 ```
 
-### 7.3 LineShine 上机落地清单（工程障碍已全部扫清，拿到账号即可直接执行）
-1. 本地运行 `bash scripts/package_for_lineshine.sh` 生成约 `96 KB` 的干净源码压缩包，关闭 Clash `TUN` 并连上超算 VPN 后 `scp` 上传。
-2. 在灵晟登录节点解压并执行 `bash scripts/lineshine_preflight.sh` 查清真实 SLURM 分区名与编译器模块，随后执行 `bash scripts/lineshine_build.sh`（自动识别 GCC/毕昇 + HMPI/OpenMPI）与 `bash scripts/lineshine_trial_scaling_1216c.sh --submit <PARTITION>` 完成 1–4 节点（304–1,216 核）基准标定。
-3. 先用 `Lmax=0` 弛豫并保存高精度氦基态 `he_gs.ckpt`，再通过 `--load-ckpt he_gs.ckpt --pulse trapezoid --ramp 1 --save-ckpt run.ckpt --ckpt-every 500 --max-wall-sec ...` 全量投产 Marcelo 选定的选项 A / B 论文计算！
+### 7.3 LineShine 上机落地清单（已完全对齐《二期灵晟用户手册 v1.0》官方规范）
+1. **凭证隔离与离线打包**：将超算登录信息存于仓库外 `~/.config/lineshine/.env`（`chmod 600`），项目 `.gitignore` 与 `package_for_lineshine.sh` 已双保险屏蔽 `.env*`/`*.pem`/`*.key`；本地打包生成约 `108 KB` 干净源码包，连上天融信 Topsec VPN（Linux 官方客户端，`gmvpn.nsccsz.cn:44443`）后 `scp` 至登录节点（`10.39.0.1`–`10.39.0.8`）。
+2. **Donau 登录与 LX2 目标编译**：在鲲鹏-920 登录节点先执行 `dlogin` 获取 Donau CLI 令牌并用 `dqueue` 查队列名；执行 `bash scripts/lineshine_build.sh` 自动加载 `/work_ssd/software/HPCKit/25.2.1/setvars.sh`（BiSheng `clang++` + `HMPI 2.3.0`）并以 `-march=armv8-a+sve` 针对 LX2 计算节点编译（避免 `-mcpu=native` 落回登录节点指令集）。
+3. **规避 `isolcpu` 2.6% 算力陷阱 & Phase-1 先行验收**：灵晟每个 608 核节点含 `592` 计算核 + `16` 隔离系统核（`37, 75, ..., 607`）。`lineshine_donau_marcelo_qprop1e.sh` 与 `lineshine_donau_trial_1216c.sh` 已内置 `taskset` 纯计算核掩码与官方手册第 39 页 HMPI `rankfile`（`16 ranks/node × 36 threads = 576` 计算核/节点，2 节点 = `1,152` 计算核 / `1,216` 分配核）。先跑 `--submit-marcelo <QUEUE>` 拿下 Phase-1 实机验收（纯奇次 HHG + `Norm(t)` + 1–576 核扩展）向导师交卷，再无缝转入 `--submit-scaling <QUEUE>` 及 3D+3D 双电子 `qprop2e_mpi` 生产计算！

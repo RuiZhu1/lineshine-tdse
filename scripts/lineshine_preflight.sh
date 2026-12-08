@@ -1,19 +1,18 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Read-only login-node preflight diagnostic for NSCCSZ LineShine ("灵晟").
+# Read-only login-node preflight diagnostic for NSCCSZ LineShine ("灵晟", Donau Scheduler + HPCKit 25.2.1).
 
-echo "================ NSCCSZ LineShine Preflight Check ================"
+echo "================ NSCCSZ LineShine (Donau) Preflight Check ================"
 echo "Timestamp : $(date -Iseconds)"
 echo "Hostname  : $(hostname)"
 echo "Arch / OS : $(uname -m) / $(uname -s)"
+echo "Workdir   : $(pwd)"
 echo ""
 
-echo "--- CPU & NUMA Topology ---"
+echo "--- Login Node CPU (Note: Compute nodes are 2xLX2 = 608 cores: 592 compute + 16 isolated system cores) ---"
 if command -v lscpu >/dev/null 2>&1; then
-  lscpu | grep -E "Architecture|Model name|CPU\(s\)|Thread\(s\) per core|Core\(s\) per socket|Socket\(s\)|NUMA" || true
-else
-  echo "Cores visible via nproc: $(nproc 2>/dev/null || echo unknown)"
+  lscpu | grep -E "Architecture|Model name|CPU\(s\)|NUMA" || true
 fi
 echo ""
 
@@ -23,19 +22,24 @@ echo ""
 df -h . || true
 echo ""
 
-echo "--- Environment Modules & Compilers ---"
-if command -v module >/dev/null 2>&1; then
-  echo "Loaded modules:"
-  module list 2>&1 || true
-  echo ""
-  echo "Available GCC / Bisheng / MPI modules (filtered):"
-  (module avail 2>&1 || true) | grep -Ei "gcc|bisheng|clang|mpi|hmpi|openmpi|mpich" | head -n 40 || true
+echo "--- Official HPCKit & Conda Paths (Manual Sec. 8.2 & 8.3) ---"
+HPCKIT_ENV="/work_ssd/software/HPCKit/25.2.1/setvars.sh"
+CONDA_ENV="/work_ssd/software/soft/tool/anaconda3/2025.6/etc/profile.d/conda.sh"
+if [[ -f "$HPCKIT_ENV" ]]; then
+  echo "FOUND HPCKit 25.2.1 -> $HPCKIT_ENV"
+  # shellcheck disable=SC1090
+  source "$HPCKIT_ENV" >/dev/null 2>&1 || true
 else
-  echo "Environment Modules command ('module') not active in shell."
+  echo "HPCKit 25.2.1 not found at $HPCKIT_ENV (local machine or alternate path)"
+fi
+if [[ -f "$CONDA_ENV" ]]; then
+  echo "FOUND Anaconda3 2025.6 -> $CONDA_ENV"
+else
+  echo "Anaconda3 2025.6 not found at $CONDA_ENV"
 fi
 echo ""
 
-for tool in g++ clang++ mpicxx mpirun srun sbatch sinfo; do
+for tool in clang++ g++ mpicxx mpirun dlogin dqueue dsub djob dinfo sinfo; do
   if command -v "$tool" >/dev/null 2>&1; then
     echo "Found $tool -> $(command -v "$tool")"
   else
@@ -47,17 +51,22 @@ if command -v mpicxx >/dev/null 2>&1; then
 fi
 echo ""
 
-echo "--- SLURM Partitions & Node Resources ---"
-if command -v sinfo >/dev/null 2>&1; then
-  sinfo -o "%-16P %-6a %-12l %-6D %-6c %-10m %N" 2>/dev/null | head -n 30 || sinfo || true
+echo "--- Donau Scheduler Queues (Requires 'dlogin' first!) ---"
+if command -v dqueue >/dev/null 2>&1; then
+  if ! dqueue 2>&1; then
+    echo "HINT: Run 'dlogin' and enter your HPC password to obtain a Donau token, then re-run 'dqueue'."
+  fi
+elif command -v sinfo >/dev/null 2>&1; then
+  sinfo -o "%-16P %-6a %-12l %-6D %-6c %-10m %N" 2>/dev/null | head -n 25 || true
 else
-  echo "sinfo unavailable (not a SLURM login node)."
+  echo "Neither Donau (dqueue) nor SLURM (sinfo) found (local desktop environment)."
 fi
 echo ""
 
-echo "--- Recommended Next Command ---"
-CORES="$(nproc 2>/dev/null || echo 304)"
-echo "1. Build binaries:  bash scripts/lineshine_build.sh"
-echo "2. Submit 1-to-4 node (up to 1216-core) trial scaling suite (replace <PARTITION> from sinfo above):"
-echo "   bash scripts/lineshine_trial_scaling_1216c.sh --submit <PARTITION>"
-echo "   (Note: local/login CPU count=$CORES; on 304-core LineShine compute nodes default is 8 ranks/node x 38 OMP threads)"
+echo "--- Recommended Next Steps on LineShine ---"
+echo "1. Obtain Donau CLI token (once per login):   dlogin && dqueue"
+echo "2. Compile binaries for LX2 ARMv8+SVE:        bash scripts/lineshine_build.sh"
+echo "3. Run Prof. Marcelo's Phase-1 Qprop validation on 1 full 608-core compute node (16 ranks x 36 threads):"
+echo "   bash scripts/lineshine_donau_trial_1216c.sh --submit-marcelo <YOUR_QUEUE>"
+echo "4. Run 1-node (608c) & 2-node (1216c) hybrid HMPI+OpenMP scaling suite:"
+echo "   bash scripts/lineshine_donau_trial_1216c.sh --submit-scaling <YOUR_QUEUE>"

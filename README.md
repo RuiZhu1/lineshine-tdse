@@ -1,6 +1,6 @@
 # lineshine-tdse
 
-Parallel strong-field Time-Dependent Schrödinger Equation (TDSE) solvers tailored for **Shenzhen NSCCSZ LineShine** (304-core Armv9 LX2 CPU nodes), covering **Phase 1** (parallel 1-electron `Qprop` time-evolution), **Phase 2** (*ab-initio* 2-electron TDSE solvers: production multi-node MPI+OpenMP 3D+3D coupled-channel `qprop2e` / `qprop2e_mpi` and correlated 1D+1D `tdse2e_1d1d`), and **Option A + Option B Pilot Campaigns** (NSDR HHG cutoff scaling vs. Hartree-screened SAE, sub-cycle two-electron Von Neumann entanglement, and *ab-initio* electron–photon QED dynamics in `tdse1e_qed`).
+Parallel strong-field Time-Dependent Schrödinger Equation (TDSE) solvers tailored for **Shenzhen NSCCSZ LineShine ("灵晟")** (`2 × LX2 = 608`-core ARMv8+SVE CPU compute nodes with `isolcpu` `592` compute + `16` system cores, Donau scheduler, `HPCKit 25.2.1` + `HMPI 2.3.0`), covering **Phase 1** (parallel 1-electron `Qprop` time-evolution), **Phase 2** (*ab-initio* 2-electron TDSE solvers: production multi-node MPI+OpenMP 3D+3D coupled-channel `qprop2e` / `qprop2e_mpi` and correlated 1D+1D `tdse2e_1d1d`), and **Option A + Option B Pilot Campaigns** (NSDR HHG cutoff scaling vs. Hartree-screened SAE, sub-cycle two-electron Von Neumann entanglement, and *ab-initio* electron–photon QED dynamics in `tdse1e_qed`).
 
 > **Knowledge Transfer, Study Report & Project Master Plan**
 > - Full Chinese/English architecture, math derivations, benchmarks, and roadmap: **[`PROJECT_PLAN_AND_KNOWLEDGE_TRANSFER.md`](PROJECT_PLAN_AND_KNOWLEDGE_TRANSFER.md)**
@@ -46,18 +46,21 @@ lineshine-tdse/
 │   ├── run_verification_suite.py             # 12-test physical, MPI, checkpoint, QED & majorization suite
 │   └── mock_mpi/mpi.h                        # Fork+mmap multi-process MPI-3 harness for local -DUSE_MPI CI
 ├── scripts/
-│   ├── package_for_lineshine.sh              # Offline tarball packager for scp upload to LineShine
-│   ├── lineshine_preflight.sh                # Login-node CPU/NUMA/compiler/SLURM partition inspector
-│   ├── lineshine_build.sh                    # Module-safe Armv9 LX2 (GCC/Bisheng + HMPI/OpenMPI) builder
-│   ├── lineshine_slurm_304core.sh            # SLURM job script (hybrid MPI+OpenMP + trapezoid + checkpoint)
-│   ├── lineshine_trial_scaling_1216c.sh      # 1-to-4 node (up to 1,216-core) trial scaling suite launcher
+│   ├── package_for_lineshine.sh              # Offline tarball packager (excludes .env* / keys / binaries)
+│   ├── lineshine_preflight.sh                # Login-node Donau/HPCKit/Anaconda/CPU inspector
+│   ├── lineshine_build.sh                    # HPCKit 25.2.1 (clang++ + HMPI 2.3.0, -march=armv8-a+sve) builder
+│   ├── lineshine_donau_marcelo_qprop1e.sh    # Official Donau (#DSUB) 1-node 608c Phase-1 validation + scaling job
+│   ├── lineshine_donau_trial_1216c.sh        # Official Donau launcher (1n 608c & 2n 1,216c, isolcpu rankfile)
+│   ├── lineshine_slurm_304core.sh            # Legacy SLURM template (fallback reference)
+│   ├── lineshine_trial_scaling_1216c.sh      # Legacy SLURM 1-to-4 node scaling launcher (fallback reference)
+│   ├── run_marcelo_qprop1e_validation.py     # Strict Phase-1 Qprop suite: pure odd HHG, Norm(t), serial/MPI check
 │   ├── analyze_qed_majorization.py           # Energy-constrained Fock & displaced-threshold majorization analyzer
 │   ├── run_benchmarks.py                     # Strong/weak scaling & LineShine projection script
 │   ├── generate_figures.py                   # Validation & scaling figures (fig1–fig3)
 │   ├── run_option_ab_study.py                # Option A (NSDR + 27ch 3D Anchor) + Option B (2e & QED) campaigns
 │   └── generate_option_ab_figures.py         # Publication-quality Option A & B figures (fig4–fig5)
-├── results/                                  # Verification JSON, Option A+B/majorization JSON, scaling JSON, CSVs
-└── figures/                                  # Generated PDF & PNG figures (fig1–fig5)
+├── results/                                  # Verification JSON, Marcelo validation JSON, scaling JSON, CSVs
+└── figures/                                  # Generated PDF & PNG figures (fig1–fig6)
 ```
 
 ---
@@ -99,24 +102,37 @@ python3 scripts/generate_option_ab_figures.py
 
 Outputs `results/option_ab_summary.json`, campaign CSVs under `results/optionA_*` & `results/optionB_*`, and `figures/fig4_optionA_nsdr_scaling_and_sae.*` + `figures/fig5_optionB_entanglement_and_quantum_light.*`.
 
+### 5. Run Strict Phase-1 Qprop Validation (Pure Odd HHG, `Norm(t)`, Serial/MPI Equivalence -> `fig6`)
+
+```bash
+python3 scripts/run_marcelo_qprop1e_validation.py --threads 12
+```
+
+Outputs `results/marcelo_qprop1e_validation.json` and `figures/fig6_marcelo_qprop1e_strict_validation.{png,pdf}` (24-cycle flat-top 800 nm HHG with $> 10^4\times$ odd/even suppression, unitary & absorbing `Norm(t)` monitoring, and exact `omp_exact` / `parity_split` / 4-MPI equivalence checks).
+
 ---
 
-## Deploying on NSCCSZ LineShine (304-Core Armv9 LX2)
+## Deploying on NSCCSZ LineShine ("灵晟", 2 × LX2 = 608-Core Nodes, Donau Scheduler)
 
-1. Locally create a clean ~96 KB upload tarball and inspect the login node after connecting VPN:
+> **Security note**: Never place credentials inside this repository (`.gitignore` and `package_for_lineshine.sh` both exclude `.env*`, `*.pem`, `*.key`, `*.ovpn`). Keep login coordinates in `~/.config/lineshine/.env` (`chmod 600`) outside the repo.
+
+1. Locally create a clean ~100 KB upload tarball and upload over Topsec VPN (`gmvpn.nsccsz.cn:44443`):
    ```bash
    bash scripts/package_for_lineshine.sh
-   scp dist/lineshine-tdse-upload.tar.gz <USER>@<LINESHINE_HOST>:~/
+   source ~/.config/lineshine/.env
+   scp -P "${LS_PORT:-22}" dist/lineshine-tdse-upload.tar.gz "${LS_USER}@${LS_HOST}:~/"
    ```
-2. On the LineShine login node, unpack, inspect partitions/compilers, and build binaries (`bin/qprop1e_mpi`, `bin/qprop2e_mpi`, plus OpenMP binaries including `bin/tdse1e_qed`):
+2. On the LineShine login node (`10.39.0.1`–`10.39.0.8`, Kunpeng-920), authenticate Donau, inspect queues, and cross-build for LX2 compute nodes (`HPCKit 25.2.1` + `-march=armv8-a+sve`):
    ```bash
+   dlogin && dqueue
    tar -xzf lineshine-tdse-upload.tar.gz && cd lineshine-tdse
    bash scripts/lineshine_preflight.sh
    bash scripts/lineshine_build.sh
    ```
-3. Launch the 1-to-4 node (up to 1,216 cores) trial scaling suite, or submit custom production jobs (`8 ranks/node × 38 threads/rank = 304 cores/node`):
+3. Submit Phase-1 validation (`1` node = `608` cores) and 1-to-2 node hybrid HMPI+OpenMP scaling (`16 ranks/node × 36 threads = 576` compute cores/node, up to `2` nodes = `1,216` allocated / `1,152` compute cores; automatically skips all 16 `isolcpu` system cores `37, 75, ..., 607`):
    ```bash
-   bash scripts/lineshine_trial_scaling_1216c.sh --submit <PARTITION>
-   sbatch --partition=<PARTITION> --nodes=4 --ntasks-per-node=8 --cpus-per-task=38 scripts/lineshine_slurm_304core.sh
-   RESUME_CKPT=checkpoints/he2e_prev.ckpt sbatch --partition=<PARTITION> --nodes=4 --ntasks-per-node=8 --cpus-per-task=38 scripts/lineshine_slurm_304core.sh
+   bash scripts/lineshine_donau_trial_1216c.sh --submit-marcelo <YOUR_QUEUE>
+   bash scripts/lineshine_donau_trial_1216c.sh --submit-scaling <YOUR_QUEUE>
+   djob                                  # check status
+   dpeek <JOB_ID>                        # inspect live stdout
    ```
