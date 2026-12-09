@@ -29,9 +29,11 @@ struct Qprop1eConfig {
   double dr = 0.2;             // radial spacing h
   double Z = 1.0;              // nuclear charge
   double pot_cutoff = 0.0;     // <= 0 -> pure -Z/r Coulomb; >0 -> linear cutoff from Rco to 2*Rco
+  bool he_sae = false;         // Tong-Lin (2005) 3D Helium SAE potential (Z_core=2 -> Z_asymp=1, Ip=0.9037)
 
   double imag_width = 0.0;     // W_im absorber width at outer edge (0 -> no absorber)
-  double imag_vmax = 100.0;    // V_im,max in 16th-power absorber
+  double imag_vmax = 100.0;    // V_im,max in polynomial absorber
+  int imag_order = 16;         // polynomial order of CAP (16=BK2006 default, 4=smooth low-reflection)
 
   // Laser parameters
   PulseShape pulse = PulseShape::TRAPEZOID_VPOT;

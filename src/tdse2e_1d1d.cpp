@@ -27,8 +27,10 @@ struct Config1d2e {
   double b2 = 0.329;        // e-e soft parameter squared: 1 / sqrt((x1-x2)^2 + b2)
   double imag_width = 12.0; // absorber region width at |x| > Xmax - W
   double imag_vmax = 10.0;
+  int imag_order = 8;
 
-  // Pulse (trapezoidal sin^2 ramp-up/down like McSweeney et al. 2026 / Tulsky & Bauer)
+  // Pulse: trapezoid (default, sin^2 ramp + flat-top) or pure sin^2 (Wang et al. Nat. Photon. 2026)
+  bool pulse_sin2 = false;
   double omega = 0.05695419; // 800 nm
   double E0 = 0.16;
   double n_cycles = 6.0;
@@ -40,11 +42,13 @@ struct Config1d2e {
   int num_threads = 1;
   int S = 0;                 // 0 = singlet symmetric, 1 = triplet antisymmetric
   bool freeze_e2 = false;    // optional SAE baseline comparison (unscreened Z=2)
+  double vee_scale = 1.0;    // 1.0 = full e-e correlation, 0.0 = uncorrelated independent 2e
 
   // Option A & B upgrades: matched Tong-Lin screened SAE + spatial partition + exact Schmidt/vN entropy
   bool sae_screened = false;
   double sae_target_ip = 0.9036283446;
   double core_radius = 5.0;
+  std::size_t ent_every = 8;
   std::size_t vn_every = 0;
   bool extended_trace = false;
   std::string schmidt_csv;
@@ -54,9 +58,12 @@ double eval_ez_trap(const Config1d2e& cfg, double t) {
   if (cfg.E0 == 0.0 || cfg.omega <= 0.0 || t < 0.0) return 0.0;
   const double Tp = cfg.n_cycles * (2.0 * PI / cfg.omega);
   if (t > Tp) return 0.0;
-  const double Tramp = cfg.n_ramp * (2.0 * PI / cfg.omega);
   double env = 1.0;
-  if (cfg.n_ramp > 0.0) {
+  if (cfg.pulse_sin2) {
+    const double s = std::sin(PI * t / Tp);
+    env = s * s;
+  } else if (cfg.n_ramp > 0.0) {
+    const double Tramp = cfg.n_ramp * (2.0 * PI / cfg.omega);
     if (t < Tramp) {
       const double s = std::sin(0.5 * PI * t / Tramp);
       env = s * s;
@@ -223,10 +230,7 @@ class Solver1dSae {
       x_[i] = x;
       if (cfg_.imag_width > 0.0 && std::abs(x) > Xim) {
         const double ratio = std::min(1.0, (std::abs(x) - Xim) / cfg_.imag_width);
-        double p8 = ratio * ratio;
-        p8 *= p8;
-        p8 *= p8;
-        vim_[i] = cfg_.imag_vmax * p8;
+        vim_[i] = cfg_.imag_vmax * cap_power(ratio, cfg_.imag_order);
       }
     }
     calibrate_sigma();
@@ -404,10 +408,7 @@ class Solver1d2e {
       dvn_dx_[i] = cfg_.Z * x / (r2a * sr);
       if (cfg_.imag_width > 0.0 && std::abs(x) > Xim) {
         const double ratio = std::min(1.0, (std::abs(x) - Xim) / cfg_.imag_width);
-        double p8 = ratio * ratio;
-        p8 *= p8;
-        p8 *= p8;
-        vim_[i] = cfg_.imag_vmax * p8;
+        vim_[i] = cfg_.imag_vmax * cap_power(ratio, cfg_.imag_order);
       }
     }
 
@@ -415,7 +416,10 @@ class Solver1d2e {
     for (std::size_t i1 = 0; i1 < N; ++i1) {
       for (std::size_t i2 = 0; i2 < N; ++i2) {
         const double dx12 = x_[i1] - x_[i2];
-        vee_[i1 * N + i2] = cfg_.freeze_e2 ? 0.0 : (1.0 / std::sqrt(dx12 * dx12 + cfg_.b2));
+        vee_[i1 * N + i2] =
+            (cfg_.freeze_e2 || cfg_.vee_scale == 0.0)
+                ? 0.0
+                : (cfg_.vee_scale / std::sqrt(dx12 * dx12 + cfg_.b2));
       }
     }
 
@@ -704,6 +708,15 @@ int main(int argc, char** argv) {
     else if (arg == "--b2") cfg.b2 = std::stod(need_val(arg));
     else if (arg == "--S") cfg.S = std::stoi(need_val(arg));
     else if (arg == "--imag-width") cfg.imag_width = std::stod(need_val(arg));
+    else if (arg == "--imag-vmax") cfg.imag_vmax = std::stod(need_val(arg));
+    else if (arg == "--imag-order") cfg.imag_order = std::stoi(need_val(arg));
+    else if (arg == "--pulse") {
+      const std::string ps = need_val(arg);
+      if (ps == "sin2") cfg.pulse_sin2 = true;
+      else if (ps == "trapezoid") cfg.pulse_sin2 = false;
+      else { std::cerr << "Unknown --pulse: " << ps << "\n"; return 2; }
+    }
+    else if (arg == "--vee-scale") cfg.vee_scale = std::stod(need_val(arg));
     else if (arg == "--omega") cfg.omega = std::stod(need_val(arg));
     else if (arg == "--E0") cfg.E0 = std::stod(need_val(arg));
     else if (arg == "--cycles") cfg.n_cycles = std::stod(need_val(arg));
@@ -717,6 +730,7 @@ int main(int argc, char** argv) {
     else if (arg == "--sae-screened") cfg.sae_screened = true;
     else if (arg == "--sae-target-ip") cfg.sae_target_ip = std::stod(need_val(arg));
     else if (arg == "--core-radius") cfg.core_radius = std::stod(need_val(arg));
+    else if (arg == "--ent-every") cfg.ent_every = static_cast<std::size_t>(std::stoul(need_val(arg)));
     else if (arg == "--vn-every") cfg.vn_every = static_cast<std::size_t>(std::stoul(need_val(arg)));
     else if (arg == "--extended-trace") cfg.extended_trace = true;
     else if (arg == "--schmidt-csv") cfg.schmidt_csv = need_val(arg);
@@ -840,7 +854,7 @@ int main(int argc, char** argv) {
     const bool at_end = (step + 1 == total_steps);
     if (!trace_csv.empty() && (at_end || ((step + 1) % sample_every == 0))) {
       const std::size_t sample_idx = (step + 1) / sample_every;
-      const bool do_ent = at_end || (sample_idx % 8 == 0);
+      const bool do_ent = at_end || (cfg.ent_every > 0 && (sample_idx % cfg.ent_every == 0));
       const bool do_vn = at_end || (cfg.vn_every > 0 && (sample_idx % cfg.vn_every == 0));
       solver.measure(t + cfg.dt, n_fin, d_fin, a_fin, s_fin, svn_fin, pbb_fin, pbi_fin, pii_fin,
                      at_end ? &lams_fin : nullptr, do_ent, do_vn);

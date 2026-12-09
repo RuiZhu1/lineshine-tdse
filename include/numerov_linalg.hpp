@@ -518,6 +518,94 @@ inline double bessel_i_unit(int m, double R) {
   return pref * sum;
 }
 
+/// Compute Bessel J_0(R)..J_M(R) to full double precision for arbitrary R >= 0
+/// via Miller's downward recurrence with Neumann normalization J_0 + 2*sum_{k>=1} J_{2k} = 1.
+/// Stops automatically once 2*|J_m(R)| < tol for m > R.
+inline void bessel_j_all(double R, std::vector<double>& out, double tol = 2.5e-16) {
+  out.clear();
+  if (R <= 0.0) {
+    out.push_back(1.0);
+    return;
+  }
+  if (R <= 1.0) {
+    out.push_back(bessel_j_unit(0, R));
+    for (int m = 1; m <= 28; ++m) {
+      const double jm = bessel_j_unit(m, R);
+      out.push_back(jm);
+      if (2.0 * std::abs(jm) < tol) break;
+    }
+    return;
+  }
+
+  // Upper bound on needed order M and starting order M_top (even) for Miller recurrence
+  const int M_need = static_cast<int>(std::ceil(R + 18.0 + 4.5 * std::sqrt(R)));
+  int M_top = M_need + std::max(24, static_cast<int>(std::ceil(4.0 * std::sqrt(R))));
+  if (M_top & 1) ++M_top;
+
+  out.assign(static_cast<std::size_t>(M_need + 1), 0.0);
+  double y_next = 0.0;
+  double y_curr = 1.0;
+  double norm_sum = 0.0; // accumulates J_0 + 2*(J_2 + J_4 + ...)
+  const double two_over_R = 2.0 / R;
+
+  for (int k = M_top; k >= 1; --k) {
+    const double y_prev = static_cast<double>(k) * two_over_R * y_curr - y_next;
+    const int idx = k - 1;
+    if (idx <= M_need) {
+      out[static_cast<std::size_t>(idx)] = y_prev;
+    }
+    if ((idx & 1) == 0) {
+      norm_sum += (idx == 0) ? y_prev : (2.0 * y_prev);
+    }
+    y_next = y_curr;
+    y_curr = y_prev;
+
+    if (std::abs(y_curr) > 1e100) {
+      constexpr double kScale = 1e-100;
+      y_curr *= kScale;
+      y_next *= kScale;
+      norm_sum *= kScale;
+      const int hi = std::min(idx, M_need);
+      for (int j = hi; j <= M_need; ++j) {
+        out[static_cast<std::size_t>(j)] *= kScale;
+      }
+    }
+  }
+
+  const double inv_norm = 1.0 / norm_sum;
+  for (double& v : out) v *= inv_norm;
+
+  // Trim trailing negligible orders above R
+  int last = M_need;
+  while (last > 1 && static_cast<double>(last) > R + 1.0 &&
+         2.0 * std::abs(out[static_cast<std::size_t>(last)]) < tol) {
+    --last;
+  }
+  out.resize(static_cast<std::size_t>(last + 1));
+}
+
+/// Smooth polynomial CAP profile ratio^order (ratio in [0, 1], order >= 2).
+inline double cap_power(double ratio, int order) {
+  if (ratio <= 0.0) return 0.0;
+  if (ratio >= 1.0) return 1.0;
+  if (order == 4) {
+    const double r2 = ratio * ratio;
+    return r2 * r2;
+  }
+  if (order == 8) {
+    double r2 = ratio * ratio;
+    r2 *= r2;
+    return r2 * r2;
+  }
+  if (order == 16) {
+    double p = ratio * ratio;
+    p *= p;
+    p *= p;
+    return p * p;
+  }
+  return std::pow(ratio, static_cast<double>(std::max(1, order)));
+}
+
 /// Exact eigenvalues (descending, non-negative) of an n x n complex Hermitian matrix H = A + i B
 /// via real symmetric 2n x 2n embedding M = [[A, -B], [B, A]].
 inline void hermitian_eigenvalues_desc(int n, const std::vector<cplx>& H,

@@ -13,7 +13,7 @@ Parallel strong-field Time-Dependent Schrödinger Equation (TDSE) solvers tailor
 
 - **TDSE Time-Evolution Focus**: Implements imaginary-time relaxation, velocity/length-gauge real-time propagation, Ehrenfest dipole acceleration, and two-electron correlation/entanglement/HHG observables without `t-SURFF` / `i-SURFV` photoelectron spectrum post-processing.
 - **Production HPC Ready (`qprop2e` / `qprop2e_mpi`)**:
-  - **$\mathcal{O}(1)$-in-$N_r$ Low-Memory $V_{ee}$ Engine (`--vee-mode low_mem`)**: Block-diagonal $L$-sector Horner multipole evaluation + adaptive Gershgorin–Chebyshev / local Jacobi propagation reduces auxiliary $V_{ee}$ memory from tens/hundreds of GB down to `< 64 KB` at arbitrary $N_r$ while preserving machine precision (`~10^-14`).
+  - **$\mathcal{O}(1)$-in-$N_r$ Low-Memory $V_{ee}$ & $\mathcal{O}(N_{\mathrm{chan}})$ Sparse CSR Dipole Engine (`--vee-mode low_mem --dipole-mode sparse_cheb`)**: Block-diagonal $L$-sector Horner multipole evaluation + adaptive Gershgorin–Chebyshev / local Jacobi propagation reduces auxiliary $V_{ee}$ memory from tens/hundreds of GB down to `< 64 KB`, while our merged sparse-CSR Chebyshev dipole propagator accelerates large-basis 3D+3D runs by `>30x` in dipole time (`5.2x` total step at 106 channels) with `< 10^-14` unitarity. Includes `--vee-scale` correlation switch (`1.0` full vs `0.0` uncorrelated) and WKB-calibrated smooth polynomial CAP (`--imag-order 4`).
   - **Multi-Node Hybrid MPI + OpenMP (`-DUSE_MPI` & `--emulate-mpi R`)**: 1D radial slab decomposition with zero-allocation `MPI_Alltoallv` transposes, load-balanced tournament RDM purity ($S_{\mathrm{lin}}$), and distributed subspace-iteration Schmidt spectrum & Von Neumann entropy ($S_{\mathrm{vN}}$, `--schmidt-k`, `--vn-every`, `--schmidt-csv`).
   - **Flat-Top & Two-Color Driving (`--pulse trapezoid --ramp 1 --omega2 ... --E02 ...`)**: Supports smooth $\sin^2$ and flat-top trapezoidal envelopes plus second-harmonic control, validated across MPI checkpoint/restart.
   - **Atomic MPI-IO Checkpoint & Restart (`--save-ckpt`, `--load-ckpt`, `--ckpt-every`, `--max-wall-sec`)**: Crash-safe `.tmp` rename, arbitrary rank count changes on restart ($P_1 \to P_2$), pulse-envelope mismatch guard, seamless CSV trace continuation, and ground-state subspace basis expansion ($L_{\max}=0 \to L_{\max}>0$).
@@ -56,6 +56,8 @@ lineshine-tdse/
 │   ├── lineshine_donau_diag_omp.sh           # Fast 90s LX2 OpenMP placement/barrier & HMPI diagnostic
 │   ├── lineshine_donau_bonus_1n.sh           # Mode 44 (>100x) & 1N 16-rank MPI-IO checkpoint save job
 │   ├── lineshine_donau_bonus_2n.sh           # 16->32 rank checkpoint resume & 1,152c 16-cyc 3D+3D He HHG
+│   ├── lineshine_donau_step3_scaling_profile.sh # Step 3: 63-112ch sparse-dipole profile & multi-node scaling
+│   ├── lineshine_donau_step3_3d_he_der.sh    # Step 3: 1,152c smooth-CAP 3D+3D He DER + V_ee=0 + Kmax=0 + 3D SAE
 │   ├── estimate_lineshine_cost.py            # Live-calibrated LineShine runtime & core-hour estimator CLI
 │   ├── lineshine_slurm_304core.sh            # Legacy SLURM template (fallback reference)
 │   ├── lineshine_trial_scaling_1216c.sh      # Legacy SLURM 1-to-4 node scaling launcher (fallback reference)
@@ -66,9 +68,10 @@ lineshine-tdse/
 │   ├── run_option_ab_study.py                # Option A (NSDR + 27ch 3D Anchor) + Option B (2e & QED) campaigns
 │   ├── generate_option_ab_figures.py         # Publication-quality Option A & B figures (fig4–fig5)
 │   ├── generate_lineshine_real_figure.py     # Real Shenzhen LineShine 1-to-1,152c silicon figure (fig7)
-│   └── generate_lineshine_bonus_figure.py    # 1,152c 16-cyc 3D+3D He, Mode 44 & 16->32 ckpt figure (fig8)
+│   ├── generate_lineshine_bonus_figure.py    # 1,152c 16-cyc 3D+3D He, Mode 44 & 16->32 ckpt figure (fig8)
+│   └── run_natphot2026_der_study.py          # Nat. Photon. 2026 DER + V_ee=0 + 3D GS + sparse dipole (fig9)
 ├── results/                                  # Verification JSON, Marcelo validation, LineShine real benchmarks
-└── figures/                                  # Generated PDF & PNG figures (fig1–fig8)
+└── figures/                                  # Generated PDF & PNG figures (fig1–fig9)
 ```
 
 ---

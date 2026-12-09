@@ -171,45 +171,45 @@ def generate_figure(
     outer = gridspec.GridSpec(2, 2, figure=fig, wspace=0.24, hspace=0.31)
 
     # ------------------------------------------------------------------
-    # Panel (a): Clean Odd-Only HHG Spectrum (24-Cycle Flat-Top)
+    # Panel (a): Clean Odd-Only HHG Spectrum Out to Harmonic 50 (24-Cycle Flat-Top)
     # ------------------------------------------------------------------
     ax_a = fig.add_subplot(outer[0, 0])
-    for q in range(1, 28, 2):
-        ax_a.axvline(q, color="#d0d0d0", linestyle=":", linewidth=0.75, zorder=1)
+    for q in range(1, 52, 2):
+        ax_a.axvline(q, color="#e2e2e2", linestyle=":", linewidth=0.65, zorder=1)
     ax_a.axvline(
         H_CUTOFF, color=COLORS["red"], linestyle="--", linewidth=1.15, zorder=2,
         label=rf"Cutoff $I_p+3.17U_p = {H_CUTOFF:.1f}\,\omega_0$"
     )
     ax_a.semilogy(
-        hd_exact, pd_exact_n, color=COLORS["blue"], linewidth=1.7, zorder=3,
+        hd_exact, pd_exact_n, color=COLORS["blue"], linewidth=1.55, zorder=3,
         label=r"\texttt{omp\_exact} (exact serial BK2006)" if use_tex else "omp_exact (exact serial BK2006)"
     )
     ax_a.semilogy(
-        hd_parity, pd_parity_n, color=COLORS["orange"], linestyle="--", linewidth=1.3, zorder=4,
+        hd_parity, pd_parity_n, color=COLORS["orange"], linestyle="--", linewidth=1.2, zorder=4,
         label=r"\texttt{parity\_split} (OpenMP)" if use_tex else "parity_split (OpenMP)"
     )
     ax_a.semilogy(
-        hd_mpi4, pd_mpi4_n, color=COLORS["green"], linestyle=":", linewidth=1.45, zorder=5,
+        hd_mpi4, pd_mpi4_n, color=COLORS["green"], linestyle=":", linewidth=1.35, zorder=5,
         label=r"\texttt{parity\_split} + 4-rank MPI" if use_tex else "parity_split + 4-rank MPI"
     )
-    ax_a.set_xlim(0.5, 25.5)
-    ax_a.set_xticks(range(1, 26, 2))
-    ax_a.set_ylim(3e-13, 500.0)
+    ax_a.set_xlim(0.5, 51.5)
+    ax_a.set_xticks([1, 5, 9, 13, 17, 21, 25, 29, 33, 37, 41, 45, 49])
+    ax_a.set_ylim(1e-15, 500.0)
     ax_a.set_xlabel(r"Harmonic order $\Omega / \omega_0$ ($\lambda = 800\;\mathrm{nm}$, $I = 7.1\times 10^{13}\;\mathrm{W/cm^2}$)")
     ax_a.set_ylabel(r"Normalized HHG Power $S(\Omega) / S_{\max}$")
     ax_a.set_title(
-        r"\textbf{(a)} Clean Odd-Only HHG Spectrum (24-Cycle Flat-Top)" if use_tex
-        else "(a) Clean Odd-Only HHG Spectrum (24-Cycle Flat-Top)"
+        r"\textbf{(a)} Clean Odd-Only HHG \& Cutoff Decay to $H_{50}$ (Smooth CAP)" if use_tex
+        else "(a) Clean Odd-Only HHG & Cutoff Decay to H50 (Smooth CAP)"
     )
     ax_a.grid(False, axis="x")
-    ax_a.legend(loc="lower left", frameon=True, framealpha=0.94, edgecolor="#cccccc")
+    ax_a.legend(loc="lower left", frameon=True, framealpha=0.94, edgecolor="#cccccc", fontsize=7.2)
     ax_a.text(
         0.97, 0.96,
         (rf"4--16--4 trapezoid, Blackman $[4,20]\,T_0$" "\n"
          rf"Median Odd/Even $= {odd_even_median_exact/1e4:.1f}\times 10^{{4}}\times$" "\n"
-         rf"$H_{{13}}/H_{{14}} = {h13_h14_exact/1e5:.2f}\times 10^{{5}}\times$ (no even peaks)"),
-        transform=ax_a.transAxes, ha="right", va="top", fontsize=7.8,
-        bbox=dict(boxstyle="round,pad=0.30", facecolor="white", edgecolor="#cccccc", alpha=0.95),
+         rf"$H_{{13}}/H_{{14}} = {h13_h14_exact/1e5:.2f}\times 10^{{5}}\times$ (smooth $r^4$ CAP)"),
+        transform=ax_a.transAxes, ha="right", va="top", fontsize=7.5,
+        bbox=dict(boxstyle="round,pad=0.28", facecolor="white", edgecolor="#cccccc", alpha=0.95),
     )
 
     # ------------------------------------------------------------------
@@ -221,7 +221,7 @@ def generate_figure(
     ax_b.axhline(1.0, color=COLORS["black"], linestyle=":", linewidth=1.0, zorder=1)
     ax_b.plot(
         t_cyc_h, th_exact["norm"], color=COLORS["blue"], linewidth=2.0, zorder=3,
-        label=r"\texttt{omp\_exact} (absorbing, $W_{\mathrm{im}}=40$)" if use_tex else "omp_exact (absorbing, W_im=40)"
+        label=r"\texttt{omp\_exact} (smooth $r^4$ CAP, $W_{\mathrm{im}}=70$)" if use_tex else "omp_exact (smooth r^4 CAP, W_im=70)"
     )
     ax_b.plot(
         th_parity["t"] / T0, th_parity["norm"], color=COLORS["orange"], linestyle="--",
@@ -442,10 +442,10 @@ def main() -> int:
             threads=th,
         )
 
-        # 2. Clean 24-Cycle Flat-Top Odd-Only HHG + Norm(t) Monitoring
+        # 2. Clean 24-Cycle Flat-Top Odd-Only HHG + Norm(t) Monitoring (smooth r^4 CAP for reflection-free H50 decay)
         hhg_common = [
-            "--dim", "34", "--Nr", "1800", "--L", "36", "--dr", "0.15", "--Z", "1.0",
-            "--imag-width", "40.0",
+            "--dim", "34", "--Nr", "2000", "--L", "36", "--dr", "0.15", "--Z", "1.0",
+            "--imag-width", "70.0", "--imag-vmax", "1.0", "--imag-order", "4",
             "--pulse", "trapezoid", "--omega", f"{OMEGA:.8f}", "--E0", f"{E0:.6f}",
             "--cycles", "24", "--ramp", "4", "--dt", "0.05",
             "--imag-steps", "250", "--imag-dt", "0.05", "--init", "1s",
@@ -534,7 +534,7 @@ def main() -> int:
     with spec_csv.open("w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["harmonic_order", "power_exact_norm", "power_parity_norm", "power_mpi4_norm"])
-        mask_save = hd_exact <= 30.0
+        mask_save = hd_exact <= 55.0
         for h, pe, pp, pm in zip(
             hd_exact[mask_save], pd_exact_n[mask_save], pd_parity_n[mask_save], pd_mpi4_n[mask_save]
         ):

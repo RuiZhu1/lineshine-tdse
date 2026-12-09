@@ -20,10 +20,10 @@ using namespace lineshine;
 void print_usage() {
   std::cerr << "Usage: qprop2e [options]\n"
             << "  --Nr N --dr H --Z Z --S 0|1 --lmax L --Lmax L --Kmax K\n"
-            << "  --imag-width W --pulse sin2|trapezoid --omega W --E0 E --cycles NC --ramp NR --cep PHI\n"
+            << "  --imag-width W --imag-vmax V --imag-order P --pulse sin2|trapezoid --omega W --E0 E --cycles NC --ramp NR --cep PHI\n"
             << "  --omega2 W2 --E02 E2 --cep2 PHI2 --dt DT --steps S\n"
             << "  --imag-steps NS --imag-dt DT --threads P --emulate-mpi R\n"
-            << "  --vee-mode low_mem|table --compare-serial --compare-vee-table\n"
+            << "  --vee-mode low_mem|table --vee-scale S --dipole-mode sparse_cheb|dense_cn --compare-serial --compare-vee-table\n"
             << "  --save-ckpt PATH --load-ckpt PATH --ckpt-every K --max-wall-sec SEC\n"
             << "  --core-radius RC --schmidt-k K --vn-every K --schmidt-csv PATH\n"
             << "  --trace-csv PATH --sample-every K\n"
@@ -34,6 +34,12 @@ VeeMode parse_vee_mode(const std::string& s) {
   if (s == "low_mem") return VeeMode::LOW_MEM;
   if (s == "table") return VeeMode::FULL_TABLE;
   throw std::invalid_argument("Unknown --vee-mode: " + s + " (expected low_mem or table)");
+}
+
+DipoleMode parse_dipole_mode(const std::string& s) {
+  if (s == "sparse_cheb") return DipoleMode::SPARSE_CHEB;
+  if (s == "dense_cn") return DipoleMode::DENSE_CN;
+  throw std::invalid_argument("Unknown --dipole-mode: " + s + " (expected sparse_cheb or dense_cn)");
 }
 
 Pulse2e parse_pulse(const std::string& s) {
@@ -144,6 +150,8 @@ int main(int argc, char** argv) {
     else if (arg == "--Lmax") cfg.Lmax = std::stoi(need_val(arg));
     else if (arg == "--Kmax") cfg.Kmax = std::stoi(need_val(arg));
     else if (arg == "--imag-width") cfg.imag_width = std::stod(need_val(arg));
+    else if (arg == "--imag-vmax") cfg.imag_vmax = std::stod(need_val(arg));
+    else if (arg == "--imag-order") cfg.imag_order = std::stoi(need_val(arg));
     else if (arg == "--pulse") cfg.pulse = parse_pulse(need_val(arg));
     else if (arg == "--omega") cfg.omega = std::stod(need_val(arg));
     else if (arg == "--E0") cfg.E0 = std::stod(need_val(arg));
@@ -160,6 +168,8 @@ int main(int argc, char** argv) {
     else if (arg == "--threads") cfg.num_threads = std::stoi(need_val(arg));
     else if (arg == "--emulate-mpi") emulate_mpi = std::max(1, std::stoi(need_val(arg)));
     else if (arg == "--vee-mode") cfg.vee_mode = parse_vee_mode(need_val(arg));
+    else if (arg == "--vee-scale") cfg.vee_scale = std::stod(need_val(arg));
+    else if (arg == "--dipole-mode") cfg.dipole_mode = parse_dipole_mode(need_val(arg));
     else if (arg == "--save-ckpt") cfg.save_ckpt_path = need_val(arg);
     else if (arg == "--load-ckpt") load_ckpt_path = need_val(arg);
     else if (arg == "--ckpt-every") cfg.ckpt_every = static_cast<std::size_t>(std::stoul(need_val(arg)));
@@ -410,6 +420,9 @@ int main(int argc, char** argv) {
               << "  \"mpi_ranks\": " << eff_ranks << ",\n"
               << "  \"threads\": " << cfg.num_threads << ",\n"
               << "  \"vee_mode\": \"" << to_string(cfg.vee_mode) << "\",\n"
+              << "  \"vee_scale\": " << cfg.vee_scale << ",\n"
+              << "  \"dipole_mode\": \"" << to_string(cfg.dipole_mode) << "\",\n"
+              << "  \"imag_order\": " << cfg.imag_order << ",\n"
               << "  \"vee_aux_bytes\": " << out_sum.res.vee_aux_bytes << ",\n"
               << "  \"rank0_wavefunc_bytes\": " << out_sum.res.local_wavefunc_bytes << ",\n"
               << "  \"imag_steps\": " << cfg.imag_steps << ",\n"
@@ -423,6 +436,11 @@ int main(int argc, char** argv) {
               << "  \"stopped_early\": " << (out_sum.res.stopped_early ? "true" : "false") << ",\n"
               << "  \"real_steps\": " << out_sum.res.real_steps << ",\n"
               << "  \"real_wall_ms\": " << out_sum.res.real_wall_ms << ",\n"
+              << "  \"wall_vee_ms\": " << out_sum.res.wall_vee_ms << ",\n"
+              << "  \"wall_dipole_ms\": " << out_sum.res.wall_dipole_ms << ",\n"
+              << "  \"wall_r1_ms\": " << out_sum.res.wall_r1_ms << ",\n"
+              << "  \"wall_r2_ms\": " << out_sum.res.wall_r2_ms << ",\n"
+              << "  \"wall_transpose_ms\": " << out_sum.res.wall_transpose_ms << ",\n"
               << "  \"final_norm\": " << out_sum.res.final_norm << ",\n"
               << "  \"final_energy\": " << out_sum.res.final_energy << ",\n"
               << "  \"final_exch_residual\": " << out_sum.res.final_exch_residual << ",\n"

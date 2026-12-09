@@ -19,8 +19,8 @@ using namespace lineshine;
 
 void print_usage() {
   std::cerr << "Usage: qprop1e [options]\n"
-            << "  --dim 34|44 --Nr N --L L --m0 M --dr H --Z Z --pot-cutoff RCO\n"
-            << "  --imag-width W --pulse none|sin2|trapezoid|cw_circ|sin2_circ\n"
+            << "  --dim 34|44 --Nr N --L L --m0 M --dr H --Z Z --pot-cutoff RCO --he-sae\n"
+            << "  --imag-width W --imag-vmax V --imag-order P --pulse none|sin2|trapezoid|cw_circ|sin2_circ\n"
             << "  --omega W --E0 E --cycles NC --ramp NR --cep PHI --dt DT --steps S\n"
             << "  --imag-steps NS --imag-dt DT --init random|1s\n"
             << "  --backend serial|omp_exact|parity_split --threads P --emulate-mpi D\n"
@@ -81,7 +81,10 @@ int main(int argc, char** argv) {
     else if (arg == "--dr") cfg.dr = std::stod(need_val(arg));
     else if (arg == "--Z") cfg.Z = std::stod(need_val(arg));
     else if (arg == "--pot-cutoff") cfg.pot_cutoff = std::stod(need_val(arg));
+    else if (arg == "--he-sae") { cfg.he_sae = true; cfg.Z = 2.0; }
     else if (arg == "--imag-width") cfg.imag_width = std::stod(need_val(arg));
+    else if (arg == "--imag-vmax") cfg.imag_vmax = std::stod(need_val(arg));
+    else if (arg == "--imag-order") cfg.imag_order = std::stoi(need_val(arg));
     else if (arg == "--pulse") cfg.pulse = parse_pulse(need_val(arg));
     else if (arg == "--omega") cfg.omega = std::stod(need_val(arg));
     else if (arg == "--E0") cfg.E0 = std::stod(need_val(arg));

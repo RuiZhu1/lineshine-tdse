@@ -54,6 +54,12 @@ Qprop1eSolver::Qprop1eSolver(const Qprop1eConfig& cfg) : cfg_(cfg) {
 }
 
 double Qprop1eSolver::nuclear_potential(double r) const {
+  if (cfg_.he_sae) {
+    // Tong & Lin, J. Phys. B 38, 2593 (2005) Table 1 for 3D He (Z_core=2, Z_asymp=1)
+    constexpr double a1 = 1.231, a2 = 0.662, a3 = -1.325, a4 = 1.236, a5 = -0.231, a6 = 0.480;
+    const double f = 1.0 + a1 * std::exp(-a2 * r) + a3 * r * std::exp(-a4 * r) + a5 * std::exp(-a6 * r);
+    return -f / r;
+  }
   if (cfg_.pot_cutoff <= 0.0) {
     return -cfg_.Z / r;
   }
@@ -67,6 +73,15 @@ double Qprop1eSolver::nuclear_potential(double r) const {
 }
 
 double Qprop1eSolver::nuclear_dUdr(double r) const {
+  if (cfg_.he_sae) {
+    constexpr double a1 = 1.231, a2 = 0.662, a3 = -1.325, a4 = 1.236, a5 = -0.231, a6 = 0.480;
+    const double e2 = std::exp(-a2 * r);
+    const double e4 = std::exp(-a4 * r);
+    const double e6 = std::exp(-a6 * r);
+    const double f = 1.0 + a1 * e2 + a3 * r * e4 + a5 * e6;
+    const double fp = -a1 * a2 * e2 + a3 * (1.0 - a4 * r) * e4 - a5 * a6 * e6;
+    return (f - r * fp) / (r * r);
+  }
   if (cfg_.pot_cutoff <= 0.0) {
     return cfg_.Z / (r * r);
   }
@@ -96,12 +111,8 @@ void Qprop1eSolver::precompute_potentials() {
 
     if (Wim > 0.0 && r > Rim) {
       const double ratio = std::min(1.0, (r - Rim) / Wim);
-      double p16 = ratio * ratio; // ^2
-      p16 *= p16;                 // ^4
-      p16 *= p16;                 // ^8
-      p16 *= p16;                 // ^16
       // -i * V_im(r) => imag part is negative
-      pot_imag_[i] = -cfg_.imag_vmax * p16;
+      pot_imag_[i] = -cfg_.imag_vmax * cap_power(ratio, cfg_.imag_order);
     }
 
     const double inv_2r2 = 0.5 / (r * r);

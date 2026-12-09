@@ -27,6 +27,19 @@ inline const char* to_string(VeeMode m) {
   return "low_mem";
 }
 
+enum class DipoleMode {
+  SPARSE_CHEB = 0, // O(N_chan) sparse CSR Chebyshev exact exp(-i dt/2 Ez (r1 D1 + r2 D2)) (production default)
+  DENSE_CN = 1     // Legacy O(N_chan^3) dense Cayley Crank-Nicolson (regression reference)
+};
+
+inline const char* to_string(DipoleMode m) {
+  switch (m) {
+    case DipoleMode::SPARSE_CHEB: return "sparse_cheb";
+    case DipoleMode::DENSE_CN: return "dense_cn";
+  }
+  return "sparse_cheb";
+}
+
 enum class Pulse2e : int {
   SIN2 = 0,
   TRAPEZOID = 1,
@@ -129,6 +142,7 @@ struct Qprop2eConfig {
 
   double imag_width = 0.0;      // absorber width at outer edge (0 => unitary)
   double imag_vmax = 50.0;
+  int imag_order = 16;          // polynomial CAP order (16=legacy, 4=smooth low-reflection)
 
   // Laser field (length gauge (z1 + z2) * Ez(t))
   Pulse2e pulse = Pulse2e::SIN2;
@@ -146,8 +160,10 @@ struct Qprop2eConfig {
   double imag_dt = 0.025;
   int num_threads = 1;
 
-  // Production upgrades: low-memory V_ee engine + periodic checkpointing + SLURM wall guard
+  // Production upgrades: low-memory V_ee engine, sparse CSR dipole, correlation switch, checkpointing
   VeeMode vee_mode = VeeMode::LOW_MEM;
+  double vee_scale = 1.0;       // 1.0 = full e-e correlation, 0.0 = uncorrelated independent electrons
+  DipoleMode dipole_mode = DipoleMode::SPARSE_CHEB;
   std::string save_ckpt_path;
   std::size_t ckpt_every = 0;
   double max_wall_sec = 0.0;
@@ -193,6 +209,12 @@ struct Qprop2eResult {
   bool stopped_early = false;
   std::size_t vee_aux_bytes = 0;
   std::size_t local_wavefunc_bytes = 0;
+  // Per-phase profiling breakdown (ms) during real-time propagation
+  double wall_vee_ms = 0.0;
+  double wall_dipole_ms = 0.0;
+  double wall_r1_ms = 0.0;
+  double wall_r2_ms = 0.0;
+  double wall_transpose_ms = 0.0;
   std::vector<Qprop2eSample> trace;
 };
 
@@ -321,9 +343,21 @@ class Qprop2eSolver {
   // Compact L-block multipole tensors: block_wk_[b][(k * nL + p) * nL + q]
   std::vector<std::vector<double>> block_wk_;
 
-  // Dipole matrices D1 (e1) and D2 (e2) and nonzero neighbor lists for sparse elimination
+  // Dipole matrices D1 (e1) and D2 (e2) and merged sparse CSR representation for O(N_chan) Chebyshev
   std::vector<double> D1_;
   std::vector<double> D2_;
+  std::vector<std::size_t> dip_row_ptr_;
+  std::vector<std::size_t> dip_col_idx_;
+  std::vector<double> dip_d1_val_;
+  std::vector<double> dip_d2_val_;
+  mutable std::vector<std::vector<double>> dip_bessel_tbl_;
+
+  // Real-time phase profiling accumulators (ms)
+  mutable double prof_vee_ms_ = 0.0;
+  mutable double prof_dipole_ms_ = 0.0;
+  mutable double prof_r1_ms_ = 0.0;
+  mutable double prof_r2_ms_ = 0.0;
+  mutable double prof_transpose_ms_ = 0.0;
 
   // Optional FULL_TABLE storage (allocated ONLY when cfg_.vee_mode == VeeMode::FULL_TABLE):
   // Stored per local grid point idx in [0, local_Nr_ * Nr) and per L-block!
