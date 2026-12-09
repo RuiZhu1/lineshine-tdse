@@ -1042,6 +1042,12 @@ double run_parity_split_34_mpi(const Qprop1eConfig& cfg, std::size_t total_steps
   for (auto& s : pool) s.ensure(Nr);
   std::vector<cplx> halo_right(Nr);
 
+  enable_hardware_ftz_daz();
+#ifdef _OPENMP
+#pragma omp parallel num_threads(nthreads)
+  { enable_hardware_ftz_daz(); }
+#endif
+
   MPI_Barrier(comm);
   const double t0 = MPI_Wtime();
   for (std::size_t step = 0; step < total_steps; ++step) {

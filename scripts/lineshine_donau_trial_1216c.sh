@@ -113,14 +113,15 @@ if [[ "$MODE" == "marcelo" ]]; then
 #DSUB --mpi hmpi
 #DSUB -q ${QUEUE}
 #DSUB -n ls-marcelo-1e
-#DSUB -rpn ${RANKS_PER_NODE}
+#DSUB -x job
 #DSUB -nn 1
+#DSUB -rpn ${RANKS_PER_NODE}
+#DSUB -R "cpu=37;mem=30G"
 #DSUB -oo lineshine_logs/marcelo_1n.%A.out
 #DSUB -eo lineshine_logs/marcelo_1n.%A.err
 
 set -euo pipefail
 export OUT_DIR="${OUT_DIR}/marcelo_1n"
-export FIG_DIR="figures/lineshine_marcelo_1n"
 bash scripts/lineshine_donau_marcelo_qprop1e.sh
 EOF
   chmod +x "$JOB_FILE"
@@ -151,8 +152,10 @@ if [[ "$MODE" == "scaling" ]]; then
 #DSUB --mpi hmpi
 #DSUB -q ${QUEUE}
 #DSUB -n ls-scale-${nodes}n
-#DSUB -rpn ${RANKS_PER_NODE}
+#DSUB -x job
 #DSUB -nn ${nodes}
+#DSUB -rpn ${RANKS_PER_NODE}
+#DSUB -R "cpu=37;mem=30G"
 #DSUB -oo lineshine_logs/scale_${nodes}n.%A.out
 #DSUB -eo lineshine_logs/scale_${nodes}n.%A.err
 
@@ -168,12 +171,6 @@ fi
 export OMP_NUM_THREADS=${THREADS_PER_RANK}
 mkdir -p "${OUT_DIR}"
 
-PTHREAD_HOOK="/work_ssd/system/prehook/libpthread_hook.so"
-MPI_HOOK_ARGS=()
-if [[ -f "\$PTHREAD_HOOK" ]]; then
-  MPI_HOOK_ARGS=("-x" "LD_PRELOAD=\${PTHREAD_HOOK}")
-fi
-
 RANKFILE="\$PWD/\${CCS_JOB_ID:-manual}-rankfile"
 RANK=0
 for NODE in \$(awk '{print \$1}' "\${CCS_ALLOC_FILE}" | sort -u); do
@@ -183,13 +180,12 @@ for NODE in \$(awk '{print \$1}' "\${CCS_ALLOC_FILE}" | sort -u); do
   done
 done > "\$RANKFILE"
 
-echo "[Donau Scaling \${CCS_JOB_ID:-0}] Nodes=${nodes} (${alloc_cores} alloc cores), Ranks=\${RANK}, Threads/Rank=${THREADS_PER_RANK} (${compute_cores} compute cores)"
+echo "[Donau Scaling \${CCS_JOB_ID:-0}] Nodes=${nodes} (${alloc_cores} alloc cores), Exclusive=\${CCS_JOB_EXCLUSIVE:-unknown}, Vcores=\${CCS_VCORES_ON_NODE:-unknown}, Ranks=\${RANK}, Threads/Rank=${THREADS_PER_RANK} (${compute_cores} compute cores)"
 echo "[Donau Scaling] Rankfile generated at \$RANKFILE"
 
 run_hmpi() {
   timeout 600 mpirun \\
     -x PATH -x LD_LIBRARY_PATH -x OMP_NUM_THREADS \\
-    \${MPI_HOOK_ARGS[@]+"\"\${MPI_HOOK_ARGS[@]}\""} \\
     -x UCX_TLS=sm,rc \\
     --mca rmaps_rank_file_physical true \\
     --mca grpcomm_direct_priority 100 \\
@@ -202,9 +198,12 @@ run_hmpi() {
     -np "\${RANK}" --rankfile "\$RANKFILE" "\$@"
 }
 
-echo "[1/2] 1e qprop1e_mpi hybrid benchmark (Nr=4000, L=640, 800 steps)..."
-run_hmpi ./bin/qprop1e_mpi --dim 34 --Nr 4000 --L 640 --dr 0.2 --Z 1.0 \\
-  --omega 0.02278 --E0 0.05338 --cycles 6 --dt 0.05 --steps 800 \\
+echo "[0/2] HMPI launcher sanity check..."
+run_hmpi hostname | uniq -c
+
+echo "[1/2] 1e qprop1e_mpi hybrid benchmark (Nr=4000, L=1152, 400 steps)..."
+run_hmpi ./bin/qprop1e_mpi --dim 34 --Nr 4000 --L 1152 --dr 0.2 --Z 1.0 \\
+  --omega 0.02278 --E0 0.05338 --cycles 6 --dt 0.05 --steps 400 \\
   --threads ${THREADS_PER_RANK} --mpi-bench \\
   > "${OUT_DIR}/${nodes}n_${compute_cores}c_1e_hmpi.json"
 
