@@ -62,9 +62,10 @@ lineshine-tdse/
 │   ├── run_benchmarks.py                     # Strong/weak scaling & LineShine projection script
 │   ├── generate_figures.py                   # Validation & scaling figures (fig1–fig3)
 │   ├── run_option_ab_study.py                # Option A (NSDR + 27ch 3D Anchor) + Option B (2e & QED) campaigns
-│   └── generate_option_ab_figures.py         # Publication-quality Option A & B figures (fig4–fig5)
-├── results/                                  # Verification JSON, Marcelo validation JSON, scaling JSON, CSVs
-└── figures/                                  # Generated PDF & PNG figures (fig1–fig6)
+│   ├── generate_option_ab_figures.py         # Publication-quality Option A & B figures (fig4–fig5)
+│   └── generate_lineshine_real_figure.py     # Real Shenzhen LineShine 1-to-1,152c silicon figure (fig7)
+├── results/                                  # Verification JSON, Marcelo validation, LineShine real benchmarks
+└── figures/                                  # Generated PDF & PNG figures (fig1–fig7)
 ```
 
 ---

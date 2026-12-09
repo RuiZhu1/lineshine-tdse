@@ -1,0 +1,8 @@
+{
+  "mpi4_vs_1dom_max_acc_diff": 0.0,
+  "mpi4_vs_1dom_max_norm_diff": 0.0,
+  "hhg_24cyc_norm_min": 0.9509619777997099,
+  "hhg_24cyc_norm_max": 1.000000000002274,
+  "median_odd_even_ratio_H3_H19": 72207.24415351237,
+  "H13_over_H14": 134015.26138070622
+}

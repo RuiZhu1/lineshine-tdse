@@ -34,18 +34,20 @@ Like all national HPC centers (LineShine, Tianhe, Sunway, Frontier, LUMI), NSCCS
 
 ---
 
-## 2. Live Silicon Calibration on LineShine (`cn12246`, Jobs `2457737` & `2457788`)
+## 2. Live Silicon Calibration on LineShine (`cn12246` & `cn[12121,12125]`, Jobs `2457737`, `2457788`, `2458293`)
 
-Measured directly on a full 592-compute-core `2×LX2` node (`cn12246`, BiSheng `clang++ -O3 -march=armv8-a+sve -fcx-limited-range -fopenmp`, `HMPI 2.3.0`, `16 ranks × 36 threads = 576` compute cores):
+Measured directly on full 592-compute-core `2×LX2` nodes (BiSheng `clang++ -O3 -march=armv8-a+sve -fcx-limited-range -fopenmp`, `HMPI 2.3.0`, `16 ranks/node × 36 threads = 576` compute cores/node; visualized in [`figures/fig7_lineshine_real_silicon_scaling.png`](figures/fig7_lineshine_real_silicon_scaling.png)):
 
-| Benchmark (`cn12246`, Real Silicon) | Grid / Workload | Cores / Config | Measured Wall Time | Effective Speedup / Throughput |
+| Benchmark (Real LineShine Silicon) | Grid / Workload | Cores / Config | Measured Wall Time | Effective Speedup / Throughput |
 | :--- | :--- | :--- | :---: | :--- |
-| **`qprop1e` OpenMP** (`parity_split`) | $N_r=2000, L=1152, 50\text{ steps}$ | 1 core | `33,379.4 ms` | `1.00x` (baseline) |
-| **`qprop1e` OpenMP** (1 NUMA domain) | $N_r=2000, L=1152, 50\text{ steps}$ | 36 cores | **`939.2 ms`** | **`35.54x` (`98.7%` efficiency!)** |
-| **`qprop1e` OpenMP** (4 NUMA domains) | $N_r=2000, L=1152, 50\text{ steps}$ | 144 cores | **`362.0 ms`** | **`92.21x`** (cross-NUMA saturation >144c) |
-| **`qprop1e_mpi` Hybrid HMPI+OpenMP** | $N_r=4000, L=1152, 400\text{ steps}$ (**16x larger!**) | **16 × 36 = 576 cores** | **`1,104.1–1,137.2 ms`** | **`~470–484x` (`~82–84%` eff.), `1.62–1.67 × 10^9` unk·steps/s/node** |
-| **`qprop2e_mpi` 3D+3D He (`low_mem`)** | $N_r=160, \ell_{\max}=2, L_{\max}=2, 40\text{ steps}$ | **16 × 36 = 576 cores** | **`45.5 ms`** | `1.14 ms/step`, `final_norm = 1.000000000000002`, $S_{\mathrm{vN}}=0.06273$ |
-| **`qprop2e_mpi` 3D+3D He (27ch prod.)** | $N_r=300, \ell_{\max}=3, L_{\max}=4$ (**2.43M unk**), $80\text{ steps}$ | **16 × 36 = 576 cores** | **`965.7 ms`** | **`12.07 ms/step` (`2.01 × 10^8` unk·steps/s/node)**, $V_{ee}$ aux **`8.5 KB`**, exch **`8.51e-16`**, drift **`2.66e-15`** |
+| **`qprop1e` OpenMP** (`parity_split`) | $N_r=2000, L=1152, 50\text{ steps}$ | 1 core (`cn12246`) | `33,379.4 ms` | `1.00x` (baseline) |
+| **`qprop1e` OpenMP** (1 NUMA domain) | $N_r=2000, L=1152, 50\text{ steps}$ | 36 cores (`cn12246`) | **`939.2 ms`** | **`35.54x` (`98.7%` efficiency!)** |
+| **`qprop1e` OpenMP** (4 NUMA domains) | $N_r=2000, L=1152, 50\text{ steps}$ | 144 cores (`cn12246`) | **`362.0 ms`** | **`92.21x`** (cross-NUMA saturation >144c) |
+| **`qprop1e_mpi` Hybrid (1 Node)** | $N_r=4000, L=1152, 400\text{ steps}$ (**16x larger!**) | **16 × 36 = 576c** (`cn12246`) | **`1,104.1–1,137.2 ms`** | **`470–484x` (`82–84%` eff.), `1.62–1.67 × 10^9` unk·steps/s** |
+| **`qprop1e_mpi` Hybrid (2 Nodes)** | $N_r=4000, L=1152, 400\text{ steps}$ | **32 × 36 = 1,152c** (`cn[12121,12125]`) | **`1,014.6 ms`** | **`526x` vs 1c** (18 pairs/rank < 36T; 1N already saturates $L=1152$) |
+| **`qprop2e_mpi` 3D+3D He (1N Smoke)** | $N_r=160, \ell_{\max}=2, L_{\max}=2, 40\text{ steps}$ | **16 × 36 = 576c** (`cn12246`) | **`45.5 ms`** | `1.14 ms/step`, `final_norm = 1.000000000000002`, $S_{\mathrm{vN}}=0.06273$ |
+| **`qprop2e_mpi` 3D+3D He (1N Prod.)** | $N_r=300, 27\text{ ch}$ (**2.43M unk**), $80\text{ steps}$ | **16 × 36 = 576c** (`cn12246`) | **`965.7 ms`** | **`12.07 ms/step` (`201M` unk·steps/s)**, $V_{ee}$ aux **`8.5 KB`**, exch **`8.51e-16`** |
+| **`qprop2e_mpi` 3D+3D He (2N Prod.)** | $N_r=300, 27\text{ ch}$ (**2.43M unk**), $80\text{ steps}$ | **32 × 36 = 1,152c** (`cn[12121,12125]`) | **`556.2 ms`** | **`6.95 ms/step` (`350M` unk·steps/s) → `1.74x` (`86.8%` cross-node eff.!)**, $|\Delta E|=4.0\times 10^{-15}$, $|\Delta S_{\mathrm{vN}}|=1.3\times 10^{-11}$, exch **`9.60e-16`** |
 
 > **Key Architectural Takeaway**: Pure single-process OpenMP achieves **98.7% efficiency** inside one 36-core NUMA domain (`35.54×` on 36 cores) but hits cross-NUMA barrier saturation above 144 threads (`1,740 ms` at 576 threads). Switching to our **1-rank-per-NUMA hybrid HMPI+OpenMP topology (`16 ranks × 36 threads = 576 compute cores`)** completely eliminates cross-NUMA contention and delivers **`~484×` speedup (`84%` parallel efficiency)** across the entire 608-core node.
 
@@ -70,8 +72,8 @@ $$t_{\text{wall}}(\text{s}) \approx \frac{N_{\text{chan}} \cdot N_r^2 \cdot N_t}
 | :--- | :--- | :---: | :---: | :---: |
 | **1e Mid-IR 2000 nm HHG** | $N_r=4000, L=1152, N_t=50{,}000$ | 1 node (592c) | ~2.4 min | ~23 ch |
 | **2e He 27ch 3D HHG (Pilot)** | $N_r=300, N_{\text{chan}}=27, N_t=10{,}000$ | 1 node (592c) | **~2.0 min** | **~20 ch** |
-| **2e He 27ch 3D HHG (High-Res)** | $N_r=600, N_{\text{chan}}=27, N_t=20{,}000$ | 2 nodes (1,184c) | **~9.0 min** | **~177 ch** |
-| **2e He 150ch 3D Production** | $N_r=1200, N_{\text{chan}}=150, N_t=44{,}000$ | 16 nodes (9,472c) | **~48 min** | **~7,600 ch** |
+| **2e He 27ch 3D HHG (High-Res)** | $N_r=600, N_{\text{chan}}=27, N_t=20{,}000$ | 2 nodes (1,184c) | **~9.3 min** | **~183 ch** |
+| **2e He 150ch 3D Production** | $N_r=1200, N_{\text{chan}}=150, N_t=44{,}000$ | 16 nodes (9,472c) | **~3.9 hr** | **~37,000 ch** |
 
 ### 3.4 Run the Interactive Cost Estimator CLI
 ```bash

@@ -23,18 +23,18 @@ THROUGHPUT_2E_27CH = 2.01e8    # unknown * steps / (s * node) measured on cn1224
 
 
 def inter_node_efficiency(nodes: int) -> float:
-    """Conservative multi-node scaling efficiency relative to 1 full 576-core node."""
+    """Multi-node scaling efficiency anchored to live 1N->2N LineShine 3D 2e measurement (86.8%)."""
     if nodes <= 1:
         return 1.00
     if nodes == 2:
-        return 0.92
+        return 0.87
     if nodes <= 4:
-        return 0.88
+        return 0.84
     if nodes <= 8:
-        return 0.83
+        return 0.79
     if nodes <= 16:
-        return 0.78
-    return max(0.65, 0.78 - 0.06 * math.log2(nodes / 16.0))
+        return 0.74
+    return max(0.62, 0.74 - 0.06 * math.log2(nodes / 16.0))
 
 
 def fmt_duration(sec: float) -> str:
