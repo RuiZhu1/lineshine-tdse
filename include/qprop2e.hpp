@@ -40,6 +40,19 @@ inline const char* to_string(DipoleMode m) {
   return "sparse_cheb";
 }
 
+enum class RadialMode {
+  SYM_1TRANS = 0, // Exact exchange-symmetry single-transpose ADI (cuts MPI_Alltoallv by 50%, default)
+  TWO_TRANS = 1   // Legacy two-transpose ADI (regression reference)
+};
+
+inline const char* to_string(RadialMode m) {
+  switch (m) {
+    case RadialMode::SYM_1TRANS: return "sym_1trans";
+    case RadialMode::TWO_TRANS: return "two_trans";
+  }
+  return "sym_1trans";
+}
+
 enum class Pulse2e : int {
   SIN2 = 0,
   TRAPEZOID = 1,
@@ -164,6 +177,7 @@ struct Qprop2eConfig {
   VeeMode vee_mode = VeeMode::LOW_MEM;
   double vee_scale = 1.0;       // 1.0 = full e-e correlation, 0.0 = uncorrelated independent electrons
   DipoleMode dipole_mode = DipoleMode::SPARSE_CHEB;
+  RadialMode radial_mode = RadialMode::SYM_1TRANS;
   std::string save_ckpt_path;
   std::size_t ckpt_every = 0;
   double max_wall_sec = 0.0;
@@ -318,6 +332,7 @@ class Qprop2eSolver {
   void apply_dipole_half(double ez, double dt_half);
   void apply_radial_r1_sweep(cplx alpha);
   void apply_radial_r2_sweep(cplx alpha);
+  void apply_radial_r1r2_symmetric(cplx alpha);
   void build_m1_slab_matrix(int m1,
                             std::size_t& nl1_act,
                             std::size_t& nl2_act,

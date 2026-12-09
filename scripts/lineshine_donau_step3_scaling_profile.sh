@@ -80,15 +80,26 @@ if [[ "$NNODES" -eq 2 ]]; then
   grep -E '"real_wall_ms"|"wall_dipole_ms"' "${OUT_DIR}/prof_${NNODES}n_${CORES}c_63ch_dense.json"
 fi
 
-echo "[2/3] Large-scale 3D+3D He strong scaling & phase profile (Nr=480, 63ch = 14.5M unk, 40 steps)..."
+echo "[2/3] Large-scale 3D+3D He strong scaling & phase profile (Nr=480, 52ch = 12M unk, 40 steps: sym_1trans vs two_trans)..."
 timeout 300 "${HMPI_CMD[@]}" \
   ./bin/qprop2e_mpi --Nr 480 --dr 0.16 --Z 2.0 --S 0 --lmax 4 --Lmax 6 \
-    --vee-mode low_mem --dipole-mode sparse_cheb --pulse sin2 \
+    --vee-mode low_mem --dipole-mode sparse_cheb --radial-mode sym_1trans --pulse sin2 \
     --omega 0.11390838 --E0 0.18 --cycles 6 --dt 0.02 --steps 40 \
     --imag-steps 40 --imag-dt 0.02 --sample-every 1000 --threads 36 \
-  > "${OUT_DIR}/scale_${NNODES}n_${CORES}c_Nr480_63ch.json"
-grep -E '"total_unknowns"|"real_wall_ms"|"wall_vee_ms"|"wall_dipole_ms"|"wall_r1_ms"|"wall_r2_ms"|"wall_transpose_ms"|"final_norm"' \
-  "${OUT_DIR}/scale_${NNODES}n_${CORES}c_Nr480_63ch.json"
+  > "${OUT_DIR}/scale_${NNODES}n_${CORES}c_Nr480_52ch_1trans.json"
+echo "  [sym_1trans (1 MPI_Alltoallv/step)]:"
+grep -E '"total_unknowns"|"radial_mode"|"real_wall_ms"|"wall_vee_ms"|"wall_dipole_ms"|"wall_r1_ms"|"wall_r2_ms"|"wall_transpose_ms"|"final_norm"|"final_exch_residual"' \
+  "${OUT_DIR}/scale_${NNODES}n_${CORES}c_Nr480_52ch_1trans.json"
+
+timeout 300 "${HMPI_CMD[@]}" \
+  ./bin/qprop2e_mpi --Nr 480 --dr 0.16 --Z 2.0 --S 0 --lmax 4 --Lmax 6 \
+    --vee-mode low_mem --dipole-mode sparse_cheb --radial-mode two_trans --pulse sin2 \
+    --omega 0.11390838 --E0 0.18 --cycles 6 --dt 0.02 --steps 40 \
+    --imag-steps 40 --imag-dt 0.02 --sample-every 1000 --threads 36 \
+  > "${OUT_DIR}/scale_${NNODES}n_${CORES}c_Nr480_52ch_2trans.json"
+echo "  [two_trans  (2 MPI_Alltoallv/step)]:"
+grep -E '"radial_mode"|"real_wall_ms"|"wall_transpose_ms"' \
+  "${OUT_DIR}/scale_${NNODES}n_${CORES}c_Nr480_52ch_2trans.json"
 
 echo "[3/3] 112-channel extreme angular basis probe (Nr=320, lmax=5, Lmax=8, 20 steps)..."
 timeout 300 "${HMPI_CMD[@]}" \

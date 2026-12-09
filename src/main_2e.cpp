@@ -23,7 +23,8 @@ void print_usage() {
             << "  --imag-width W --imag-vmax V --imag-order P --pulse sin2|trapezoid --omega W --E0 E --cycles NC --ramp NR --cep PHI\n"
             << "  --omega2 W2 --E02 E2 --cep2 PHI2 --dt DT --steps S\n"
             << "  --imag-steps NS --imag-dt DT --threads P --emulate-mpi R\n"
-            << "  --vee-mode low_mem|table --vee-scale S --dipole-mode sparse_cheb|dense_cn --compare-serial --compare-vee-table\n"
+            << "  --vee-mode low_mem|table --vee-scale S --dipole-mode sparse_cheb|dense_cn --radial-mode sym_1trans|two_trans\n"
+            << "  --compare-serial --compare-vee-table\n"
             << "  --save-ckpt PATH --load-ckpt PATH --ckpt-every K --max-wall-sec SEC\n"
             << "  --core-radius RC --schmidt-k K --vn-every K --schmidt-csv PATH\n"
             << "  --trace-csv PATH --sample-every K\n"
@@ -40,6 +41,12 @@ DipoleMode parse_dipole_mode(const std::string& s) {
   if (s == "sparse_cheb") return DipoleMode::SPARSE_CHEB;
   if (s == "dense_cn") return DipoleMode::DENSE_CN;
   throw std::invalid_argument("Unknown --dipole-mode: " + s + " (expected sparse_cheb or dense_cn)");
+}
+
+RadialMode parse_radial_mode(const std::string& s) {
+  if (s == "sym_1trans") return RadialMode::SYM_1TRANS;
+  if (s == "two_trans") return RadialMode::TWO_TRANS;
+  throw std::invalid_argument("Unknown --radial-mode: " + s + " (expected sym_1trans or two_trans)");
 }
 
 Pulse2e parse_pulse(const std::string& s) {
@@ -170,6 +177,7 @@ int main(int argc, char** argv) {
     else if (arg == "--vee-mode") cfg.vee_mode = parse_vee_mode(need_val(arg));
     else if (arg == "--vee-scale") cfg.vee_scale = std::stod(need_val(arg));
     else if (arg == "--dipole-mode") cfg.dipole_mode = parse_dipole_mode(need_val(arg));
+    else if (arg == "--radial-mode") cfg.radial_mode = parse_radial_mode(need_val(arg));
     else if (arg == "--save-ckpt") cfg.save_ckpt_path = need_val(arg);
     else if (arg == "--load-ckpt") load_ckpt_path = need_val(arg);
     else if (arg == "--ckpt-every") cfg.ckpt_every = static_cast<std::size_t>(std::stoul(need_val(arg)));
@@ -422,6 +430,7 @@ int main(int argc, char** argv) {
               << "  \"vee_mode\": \"" << to_string(cfg.vee_mode) << "\",\n"
               << "  \"vee_scale\": " << cfg.vee_scale << ",\n"
               << "  \"dipole_mode\": \"" << to_string(cfg.dipole_mode) << "\",\n"
+              << "  \"radial_mode\": \"" << to_string(cfg.radial_mode) << "\",\n"
               << "  \"imag_order\": " << cfg.imag_order << ",\n"
               << "  \"vee_aux_bytes\": " << out_sum.res.vee_aux_bytes << ",\n"
               << "  \"rank0_wavefunc_bytes\": " << out_sum.res.local_wavefunc_bytes << ",\n"

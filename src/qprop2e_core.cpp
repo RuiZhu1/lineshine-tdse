@@ -665,10 +665,10 @@ void Qprop2eSolver::transpose_slab(const std::vector<cplx>& src,
         const std::size_t col0 = rank_i1_start_[s];
         const cplx* in_p = &dst[displs[s] + a * Ls * Lr];
         cplx* out_base = &mpi_scratch_[a * loc_stride];
-        for (std::size_t u = 0; u < Ls; ++u) {
-          const cplx* in_row = &in_p[u * Lr];
-          for (std::size_t v = 0; v < Lr; ++v) {
-            out_base[v * Nr + col0 + u] = in_row[v];
+        for (std::size_t v = 0; v < Lr; ++v) {
+          cplx* out_row = &out_base[v * Nr + col0];
+          for (std::size_t u = 0; u < Ls; ++u) {
+            out_row[u] = in_p[u * Lr + v];
           }
         }
       }
@@ -1357,6 +1357,95 @@ void Qprop2eSolver::apply_radial_r2_sweep(cplx alpha) {
   }
 }
 
+void Qprop2eSolver::apply_radial_r1r2_symmetric(cplx alpha) {
+  // Exact exchange-symmetry single-transpose ADI step for exp(-i dt (H1 + H2)):
+  //   1. Sweep r2 locally on phi_[a, u_loc, v] -> (exp(-i dt H2) Phi)_a(u, v)
+  //   2. ONE MPI_Alltoallv transpose phi_ -> phi_T_[a, v_loc, u]
+  //   3. Sweep r1 locally on phi_T_[a, v_loc, u] -> Phi_new_a(u, v) = (exp(-i dt (H1+H2)) Phi)_a(u, v)
+  //   4. Zero-communication local exchange recovery: since [H1+H2, P_12] = 0,
+  //      phi_[a, v_loc, u] = Phi_new_a(v, u) = swap_sign[a] * Phi_new_{swap_idx[a]}(u, v)
+  //                        = swap_sign[a] * phi_T_[swap_idx[a], v_loc, u]!
+  const std::size_t Nr = cfg_.Nr;
+  const std::size_t n_chan = channels_.size();
+  const std::size_t stride = local_Nr_ * Nr;
+  const double* pimag = (cfg_.imag_width > 0.0 && alpha.imag() != 0.0) ? pot1e_imag_.data() : nullptr;
+  const int nthreads = std::max(1, cfg_.num_threads);
+  const bool record = (alpha.imag() != 0.0);
+
+  const auto t0 = std::chrono::steady_clock::now();
+  // 1. Local r2 sweep on phi_
+  if (local_Nr_ > 0) {
+    auto& pool = scr_pool_;
+#ifdef _OPENMP
+#pragma omp parallel for num_threads(nthreads) collapse(2) schedule(static) if (nthreads > 1)
+#endif
+    for (std::size_t a = 0; a < n_chan; ++a) {
+      for (std::size_t u1 = 0; u1 < local_Nr_; ++u1) {
+#ifdef _OPENMP
+        const int tid = (nthreads > 1) ? omp_get_thread_num() : 0;
+#else
+        const int tid = 0;
+#endif
+        const int l2 = channels_[a].l2;
+        apply_numerov_radial_cn(Nr, cfg_.dr, l2, cfg_.Z, alpha,
+                                &pot1e_real_[static_cast<std::size_t>(l2) * Nr], pimag,
+                                &phi_[a * stride + u1 * Nr], pool[static_cast<std::size_t>(tid)]);
+      }
+    }
+  }
+  const auto t1 = std::chrono::steady_clock::now();
+
+  // 2. Single distributed slab transpose phi_ -> phi_T_
+  transpose_slab(phi_, phi_T_);
+  const auto t2 = std::chrono::steady_clock::now();
+
+  // 3. Local r1 sweep on phi_T_
+  if (local_Nr_ > 0) {
+    auto& pool = scr_pool_;
+#ifdef _OPENMP
+#pragma omp parallel for num_threads(nthreads) collapse(2) schedule(static) if (nthreads > 1)
+#endif
+    for (std::size_t a = 0; a < n_chan; ++a) {
+      for (std::size_t u2 = 0; u2 < local_Nr_; ++u2) {
+#ifdef _OPENMP
+        const int tid = (nthreads > 1) ? omp_get_thread_num() : 0;
+#else
+        const int tid = 0;
+#endif
+        const int l1 = channels_[a].l1;
+        apply_numerov_radial_cn(Nr, cfg_.dr, l1, cfg_.Z, alpha,
+                                &pot1e_real_[static_cast<std::size_t>(l1) * Nr], pimag,
+                                &phi_T_[a * stride + u2 * Nr], pool[static_cast<std::size_t>(tid)]);
+      }
+    }
+
+    // 4. Zero-MPI local channel-exchange copy: phi_[a, idx] = swap_sign[a] * phi_T_[swap_idx[a], idx]
+#ifdef _OPENMP
+#pragma omp parallel for num_threads(nthreads) schedule(static) if (nthreads > 1)
+#endif
+    for (std::size_t a = 0; a < n_chan; ++a) {
+      const std::size_t b = static_cast<std::size_t>(swap_idx_[a]);
+      const double sgn = swap_sign_[a];
+      const cplx* src_p = &phi_T_[b * stride];
+      cplx* dst_p = &phi_[a * stride];
+      if (sgn > 0.0) {
+        std::copy(src_p, src_p + stride, dst_p);
+      } else {
+        for (std::size_t k = 0; k < stride; ++k) {
+          dst_p[k] = -src_p[k];
+        }
+      }
+    }
+  }
+  const auto t3 = std::chrono::steady_clock::now();
+
+  if (record) {
+    prof_r2_ms_ += std::chrono::duration<double, std::milli>(t1 - t0).count();
+    prof_transpose_ms_ += std::chrono::duration<double, std::milli>(t2 - t1).count();
+    prof_r1_ms_ += std::chrono::duration<double, std::milli>(t3 - t2).count();
+  }
+}
+
 // ============================================================================
 // Energy, Observables & Distributed Entanglement RDM
 // ============================================================================
@@ -1479,8 +1568,12 @@ double Qprop2eSolver::run_imaginary_time(std::size_t steps, double imag_dt) {
 
   for (std::size_t ts = 0; ts < steps; ++ts) {
     apply_vee_half(true, half_dt);
-    apply_radial_r1_sweep(alpha_full);
-    apply_radial_r2_sweep(alpha_full);
+    if (cfg_.radial_mode == RadialMode::SYM_1TRANS) {
+      apply_radial_r1r2_symmetric(alpha_full);
+    } else {
+      apply_radial_r1_sweep(alpha_full);
+      apply_radial_r2_sweep(alpha_full);
+    }
     apply_vee_half(true, half_dt);
     if ((ts & 3) == 3) {
       symmetrize();
@@ -1529,10 +1622,16 @@ void Qprop2eSolver::step_real_time(double t, double dt) {
   const auto c1 = std::chrono::steady_clock::now();
   apply_dipole_half(ez_mid, half_dt);
   const auto c2 = std::chrono::steady_clock::now();
-  apply_radial_r1_sweep(alpha_half);
-  const auto c3 = std::chrono::steady_clock::now();
-  apply_radial_r2_sweep(alpha_half);
-  const auto c4 = std::chrono::steady_clock::now();
+  if (cfg_.radial_mode == RadialMode::SYM_1TRANS) {
+    apply_radial_r1r2_symmetric(alpha_half);
+  } else {
+    apply_radial_r1_sweep(alpha_half);
+    const auto c3 = std::chrono::steady_clock::now();
+    apply_radial_r2_sweep(alpha_half);
+    const auto c4 = std::chrono::steady_clock::now();
+    prof_r2_ms_ += std::chrono::duration<double, std::milli>(c4 - c3).count();
+  }
+  const auto c4b = std::chrono::steady_clock::now();
   apply_dipole_half(ez_mid, half_dt);
   const auto c5 = std::chrono::steady_clock::now();
   apply_vee_half(false, half_dt);
@@ -1541,8 +1640,7 @@ void Qprop2eSolver::step_real_time(double t, double dt) {
   prof_vee_ms_ += std::chrono::duration<double, std::milli>(c1 - c0).count() +
                   std::chrono::duration<double, std::milli>(c6 - c5).count();
   prof_dipole_ms_ += std::chrono::duration<double, std::milli>(c2 - c1).count() +
-                     std::chrono::duration<double, std::milli>(c5 - c4).count();
-  prof_r2_ms_ += std::chrono::duration<double, std::milli>(c4 - c3).count();
+                     std::chrono::duration<double, std::milli>(c5 - c4b).count();
 }
 
 Qprop2eSample Qprop2eSolver::measure(double t, bool with_entanglement) const {
