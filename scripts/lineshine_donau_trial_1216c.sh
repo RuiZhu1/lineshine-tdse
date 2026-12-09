@@ -168,6 +168,12 @@ fi
 export OMP_NUM_THREADS=${THREADS_PER_RANK}
 mkdir -p "${OUT_DIR}"
 
+PTHREAD_HOOK="/work_ssd/system/prehook/libpthread_hook.so"
+MPI_HOOK_ARGS=()
+if [[ -f "\$PTHREAD_HOOK" ]]; then
+  MPI_HOOK_ARGS=("-x" "LD_PRELOAD=\${PTHREAD_HOOK}")
+fi
+
 RANKFILE="\$PWD/\${CCS_JOB_ID:-manual}-rankfile"
 RANK=0
 for NODE in \$(awk '{print \$1}' "\${CCS_ALLOC_FILE}" | sort -u); do
@@ -181,8 +187,9 @@ echo "[Donau Scaling \${CCS_JOB_ID:-0}] Nodes=${nodes} (${alloc_cores} alloc cor
 echo "[Donau Scaling] Rankfile generated at \$RANKFILE"
 
 run_hmpi() {
-  mpirun \\
+  timeout 600 mpirun \\
     -x PATH -x LD_LIBRARY_PATH -x OMP_NUM_THREADS \\
+    \${MPI_HOOK_ARGS[@]+"\"\${MPI_HOOK_ARGS[@]}\""} \\
     -x UCX_TLS=sm,rc \\
     --mca rmaps_rank_file_physical true \\
     --mca grpcomm_direct_priority 100 \\
