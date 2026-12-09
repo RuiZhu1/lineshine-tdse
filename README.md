@@ -5,6 +5,7 @@ Parallel strong-field Time-Dependent Schrödinger Equation (TDSE) solvers tailor
 > **Knowledge Transfer, Study Report & Project Master Plan**
 > - Full Chinese/English architecture, math derivations, benchmarks, and roadmap: **[`PROJECT_PLAN_AND_KNOWLEDGE_TRANSFER.md`](PROJECT_PLAN_AND_KNOWLEDGE_TRANSFER.md)**
 > - **Option A + Option B Report** (Part 1: zero-jargon Chinese visual guide for Rui Zhu; Part 2: English executive summary & LineShine production plan for Prof. Marcelo F. Ciappina): **[`OPTION_A_AND_B_STUDY_REPORT.md`](OPTION_A_AND_B_STUDY_REPORT.md)**
+> - **NSCCSZ LineShine Operations, Queue Model & Real-Silicon Cost Guide (EN)**: **[`LINESHINE_OPERATIONS_AND_COST_GUIDE.md`](LINESHINE_OPERATIONS_AND_COST_GUIDE.md)**
 
 ---
 
@@ -30,6 +31,7 @@ lineshine-tdse/
 ├── README.md                                 # This quick-start guide
 ├── PROJECT_PLAN_AND_KNOWLEDGE_TRANSFER.md    # Full Chinese master plan & KT document
 ├── OPTION_A_AND_B_STUDY_REPORT.md            # Option A + B beginner visual guide (CN) & advisor brief (EN)
+├── LINESHINE_OPERATIONS_AND_COST_GUIDE.md    # LineShine Donau queue model, cn12246 calibration & cost guide (EN)
 ├── include/
 │   ├── numerov_linalg.hpp                    # 4th-order Numerov/Simpson operators, Thomas solver,
 │   │                                         #   Racah Wigner-3j/CG, Jacobi, Hermitian evals, Bessel J/I, FTZ/DAZ
@@ -50,7 +52,9 @@ lineshine-tdse/
 │   ├── lineshine_preflight.sh                # Login-node Donau/HPCKit/Anaconda/CPU inspector
 │   ├── lineshine_build.sh                    # HPCKit 25.2.1 (clang++ + HMPI 2.3.0, -march=armv8-a+sve) builder
 │   ├── lineshine_donau_marcelo_qprop1e.sh    # Official Donau (#DSUB) 1-node 608c Phase-1 validation + scaling job
-│   ├── lineshine_donau_trial_1216c.sh        # Official Donau launcher (1n 608c & 2n 1,216c, isolcpu rankfile)
+│   ├── lineshine_donau_trial_1216c.sh        # Official Donau launcher (1n 592c & 2n 1,184c, isolcpu rankfile)
+│   ├── lineshine_donau_diag_omp.sh           # Fast 90s LX2 OpenMP placement/barrier & HMPI diagnostic
+│   ├── estimate_lineshine_cost.py            # Live-calibrated LineShine runtime & core-hour estimator CLI
 │   ├── lineshine_slurm_304core.sh            # Legacy SLURM template (fallback reference)
 │   ├── lineshine_trial_scaling_1216c.sh      # Legacy SLURM 1-to-4 node scaling launcher (fallback reference)
 │   ├── run_marcelo_qprop1e_validation.py     # Strict Phase-1 Qprop suite: pure odd HHG, Norm(t), serial/MPI check
