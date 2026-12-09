@@ -71,8 +71,11 @@ echo "================================================================"
 
 # ------------------------------------------------------------------
 # Part C: Real Cross-Node / Cross-Topology Checkpoint Resume (16 ranks -> 32 ranks!)
+#   Skipped automatically if ckpt_16to32_audit.json was already verified.
 # ------------------------------------------------------------------
-if [[ -f checkpoints/ls_he_mid.ckpt ]]; then
+if [[ -f "${OUT_DIR}/ckpt_16to32_audit.json" ]]; then
+  echo "[Part C] Already verified (${OUT_DIR}/ckpt_16to32_audit.json present); skipping to Part D."
+elif [[ -f checkpoints/ls_he_mid.ckpt ]]; then
   echo "[Part C] Resuming 1-node (16-rank) checkpoint on 2 nodes (32 ranks = 1,152 cores)..."
   timeout 180 "${HMPI_CMD[@]}" \
     ./bin/qprop2e_mpi --Nr 160 --dr 0.16 --Z 2.0 --S 0 --lmax 2 --Lmax 2 \
@@ -121,22 +124,23 @@ fi
 
 # ------------------------------------------------------------------
 # Part D: SHOWSTOPPER — 16-Cycle High-Res 3D+3D Two-Electron Helium on 1,152 Cores
-#   Nr=400, dr=0.16 (r_max=64 a.u., absorber W_im=12 at r>52 a.u.),
-#   lmax=3, Lmax=4 (27 coupled 3D channels, 4.32M unknowns, V_ee aux = 8.5 KB),
+#   Nr=320, dr=0.18 (r_max=57.6 a.u., absorber W_im=10 at r>47.6 a.u. = 4.4x quiver),
+#   lmax=3, Lmax=4 (27 coupled 3D channels, 2.76M unknowns, V_ee aux = 8.5 KB),
 #   400 nm (omega=0.11390838), E0=0.14 (I=6.88e14 W/cm^2, Up=0.378, Ip1+3.17Up=18.4 omega0),
-#   16 cycles = 3 ramp + 10 flat-top + 3 ramp, dt=0.04 (~22,064 steps -> ~5 min!)
+#   16 cycles = 3 ramp + 10 flat-top + 3 ramp, dt=0.04 (22,064 steps),
+#   sample-every=8 (Nyquist=86 omega0, cuts O(Nr^3) tournament S_lin 4x -> ~4-5 min total!)
 # ------------------------------------------------------------------
 echo ""
 echo "[Part D] Launching 16-Cycle High-Res 3D+3D He HHG + Norm(t) + S_vN(t) on 1,152 compute cores..."
-rm -f "${OUT_DIR}/he3d_16cyc_trace.csv" "${OUT_DIR}/he3d_16cyc_schmidt.csv"
+rm -f "${OUT_DIR}/he3d_16cyc_trace.csv" "${OUT_DIR}/he3d_16cyc_schmidt.csv" checkpoints/he3d_16cyc.ckpt
 timeout 900 "${HMPI_CMD[@]}" \
-  ./bin/qprop2e_mpi --Nr 400 --dr 0.16 --Z 2.0 --S 0 --lmax 3 --Lmax 4 --Kmax 6 \
-    --imag-width 12.0 --pulse trapezoid --ramp 3 --vee-mode low_mem \
+  ./bin/qprop2e_mpi --Nr 320 --dr 0.18 --Z 2.0 --S 0 --lmax 3 --Lmax 4 --Kmax 6 \
+    --imag-width 10.0 --pulse trapezoid --ramp 3 --vee-mode low_mem \
     --omega 0.11390838 --E0 0.14 --cycles 16 --dt 0.04 \
     --imag-steps 500 --imag-dt 0.02 --threads 36 \
-    --core-radius 10.0 --schmidt-k 16 --vn-every 40 \
+    --core-radius 10.0 --schmidt-k 16 --vn-every 20 --max-wall-sec 720 \
     --save-ckpt checkpoints/he3d_16cyc.ckpt --ckpt-every 5000 \
-    --trace-csv "${OUT_DIR}/he3d_16cyc_trace.csv" --sample-every 4 \
+    --trace-csv "${OUT_DIR}/he3d_16cyc_trace.csv" --sample-every 8 \
     --schmidt-csv "${OUT_DIR}/he3d_16cyc_schmidt.csv" \
   > "${OUT_DIR}/he3d_16cyc_2n.json"
 
