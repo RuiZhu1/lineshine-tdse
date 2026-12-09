@@ -115,7 +115,7 @@ if [[ "$MODE" == "marcelo" ]]; then
 #DSUB -n ls-marcelo-1e
 #DSUB -nn 1
 #DSUB -rpn ${RANKS_PER_NODE}
-#DSUB -R "cpu=38;mem=16G"
+#DSUB -R "cpu=37;mem=16G"
 #DSUB -oo lineshine_logs/marcelo_1n.%A.out
 #DSUB -eo lineshine_logs/marcelo_1n.%A.err
 
@@ -153,7 +153,7 @@ if [[ "$MODE" == "scaling" ]]; then
 #DSUB -n ls-scale-${nodes}n
 #DSUB -nn ${nodes}
 #DSUB -rpn ${RANKS_PER_NODE}
-#DSUB -R "cpu=38;mem=16G"
+#DSUB -R "cpu=37;mem=16G"
 #DSUB -oo lineshine_logs/scale_${nodes}n.%A.out
 #DSUB -eo lineshine_logs/scale_${nodes}n.%A.err
 
