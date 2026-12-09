@@ -160,7 +160,9 @@ set -euo pipefail
 
 HPCKIT_ENV="/work_ssd/software/HPCKit/25.2.1/setvars.sh"
 if [[ -f "\$HPCKIT_ENV" ]]; then
+  set +euo pipefail
   source "\$HPCKIT_ENV" >/dev/null 2>&1 || source "\$HPCKIT_ENV"
+  set -euo pipefail
 fi
 
 export OMP_NUM_THREADS=${THREADS_PER_RANK}

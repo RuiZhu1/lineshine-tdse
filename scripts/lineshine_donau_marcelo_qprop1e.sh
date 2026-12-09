@@ -22,14 +22,19 @@ COMPUTE_CPUS="0-36,38-74,76-112,114-150,152-188,190-226,228-264,266-302,304-340,
 
 HPCKIT_ENV="/work_ssd/software/HPCKit/25.2.1/setvars.sh"
 if [[ -f "$HPCKIT_ENV" ]]; then
+  set +euo pipefail
   # shellcheck disable=SC1090
   source "$HPCKIT_ENV" >/dev/null 2>&1 || source "$HPCKIT_ENV"
+  set -euo pipefail
 fi
 
 CONDA_SH="/work_ssd/software/soft/tool/anaconda3/2025.6/etc/profile.d/conda.sh"
 if [[ -f "$CONDA_SH" ]]; then
+  set +euo pipefail
   # shellcheck disable=SC1090
   source "$CONDA_SH"
+  conda activate base >/dev/null 2>&1 || export PATH="/work_ssd/software/soft/tool/anaconda3/2025.6/bin:$PATH"
+  set -euo pipefail
 fi
 
 OUT_DIR="${OUT_DIR:-results/lineshine_marcelo_1n}"

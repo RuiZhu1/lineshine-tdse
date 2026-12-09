@@ -10,8 +10,11 @@ set -euo pipefail
 HPCKIT_ENV="/work_ssd/software/HPCKit/25.2.1/setvars.sh"
 if [[ -f "$HPCKIT_ENV" ]]; then
   echo "[lineshine_build] Sourcing official HPCKit environment: $HPCKIT_ENV"
+  # Vendor setvars.sh may reference unset env vars (e.g. LD_LIBRARY_PATH); disable -euo pipefail while sourcing
+  set +euo pipefail
   # shellcheck disable=SC1090
   source "$HPCKIT_ENV" >/dev/null 2>&1 || source "$HPCKIT_ENV"
+  set -euo pipefail
 elif ! command -v mpicxx >/dev/null 2>&1 && command -v module >/dev/null 2>&1; then
   for mod in bisheng hmpi gcc openmpi mpich mpi; do
     module load "$mod" >/dev/null 2>&1 || true
