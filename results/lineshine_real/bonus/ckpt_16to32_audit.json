@@ -1,0 +1,10 @@
+{
+  "ranks_saved": 16,
+  "ranks_resumed": 32,
+  "energy_diff": 8.881784197001252e-16,
+  "svn_diff": 2.8183927414104915e-11,
+  "norm_diff_max": 1.1102230246251565e-15,
+  "acc_z_diff_max": 2.981555974335137e-19,
+  "rows_ref": 21,
+  "rows_resumed": 21
+}

@@ -1,0 +1,23 @@
+{
+  "qprop_dim": 44,
+  "backend": "parity_split",
+  "threads": 1,
+  "emulate_mpi": 1,
+  "Nr": 1500,
+  "L": 24,
+  "n_chan": 576,
+  "dr": 0.2,
+  "dt": 0.05,
+  "imag_steps": 0,
+  "imag_final_energy": -0.5001509708153132,
+  "real_steps": 60,
+  "real_wall_ms": 24895.276575,
+  "final_norm": 1.000000000000066,
+  "final_p_init": 0.9999998190932116,
+  "final_energy": -0.5001509413614578,
+  "max_unitarity_drift": 6.550315845288424e-14,
+  "compare_serial_ms": -1,
+  "compare_max_abs_psi": -1,
+  "compare_l2_rel_psi": -1,
+  "compare_final_acc_diff": -1
+}

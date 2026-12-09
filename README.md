@@ -54,6 +54,8 @@ lineshine-tdse/
 │   ├── lineshine_donau_marcelo_qprop1e.sh    # Official Donau (#DSUB) 1-node 608c Phase-1 validation + scaling job
 │   ├── lineshine_donau_trial_1216c.sh        # Official Donau launcher (1n 592c & 2n 1,184c, isolcpu rankfile)
 │   ├── lineshine_donau_diag_omp.sh           # Fast 90s LX2 OpenMP placement/barrier & HMPI diagnostic
+│   ├── lineshine_donau_bonus_1n.sh           # Mode 44 (>100x) & 1N 16-rank MPI-IO checkpoint save job
+│   ├── lineshine_donau_bonus_2n.sh           # 16->32 rank checkpoint resume & 1,152c 16-cyc 3D+3D He HHG
 │   ├── estimate_lineshine_cost.py            # Live-calibrated LineShine runtime & core-hour estimator CLI
 │   ├── lineshine_slurm_304core.sh            # Legacy SLURM template (fallback reference)
 │   ├── lineshine_trial_scaling_1216c.sh      # Legacy SLURM 1-to-4 node scaling launcher (fallback reference)
@@ -63,9 +65,10 @@ lineshine-tdse/
 │   ├── generate_figures.py                   # Validation & scaling figures (fig1–fig3)
 │   ├── run_option_ab_study.py                # Option A (NSDR + 27ch 3D Anchor) + Option B (2e & QED) campaigns
 │   ├── generate_option_ab_figures.py         # Publication-quality Option A & B figures (fig4–fig5)
-│   └── generate_lineshine_real_figure.py     # Real Shenzhen LineShine 1-to-1,152c silicon figure (fig7)
+│   ├── generate_lineshine_real_figure.py     # Real Shenzhen LineShine 1-to-1,152c silicon figure (fig7)
+│   └── generate_lineshine_bonus_figure.py    # 1,152c 16-cyc 3D+3D He, Mode 44 & 16->32 ckpt figure (fig8)
 ├── results/                                  # Verification JSON, Marcelo validation, LineShine real benchmarks
-└── figures/                                  # Generated PDF & PNG figures (fig1–fig7)
+└── figures/                                  # Generated PDF & PNG figures (fig1–fig8)
 ```
 
 ---
