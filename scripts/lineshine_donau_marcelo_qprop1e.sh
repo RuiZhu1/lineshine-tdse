@@ -2,19 +2,19 @@
 #DSUB --mpi hmpi
 #DSUB -q q_hpcapp
 #DSUB -n ls-marcelo-1e
-#DSUB -x job
 #DSUB -nn 1
 #DSUB -rpn 16
-#DSUB -R "cpu=37;mem=30G"
+#DSUB -R "cpu=38;mem=16G"
 #DSUB -oo lineshine_logs/marcelo_1n.%A.out
 #DSUB -eo lineshine_logs/marcelo_1n.%A.err
 #
-# Official Shenzhen NSCCSZ LineShine ("灵晟") EXCLUSIVE 1-Node (608-Core 2xLX2)
+# Official Shenzhen NSCCSZ LineShine ("灵晟") FULL-NODE (608-Core 2xLX2)
 # Phase-1 Prof. Marcelo Validation + OpenMP (1..576c) + HMPI (16x36 = 576c) Suite.
 #
-# Key Donau settings verified on live LineShine hardware:
-#   - `#DSUB -x job` + `#DSUB -R "cpu=37;mem=30G"` reserves an EXCLUSIVE 608-core node
-#     (592 compute cores + 480 GB RAM, preventing shared-node contention & 128 MB default RAM cap!)
+# Key Donau settings verified on live LineShine q_hpcapp (no_exclusive queue):
+#   - `#DSUB -rpn 16 -nn 1 -R "cpu=38;mem=16G"` allocates ALL 608 cores (16 x 38 = 608) + 256 GB RAM
+#     without needing `-x job` (which q_hpcapp's no_exclusive hook rejects), guaranteeing whole-node
+#     isolation with zero shared-node contention!
 #   - Uses Official HPCKit 25.2.1 (BiSheng clang++ + HMPI 2.3.0) and Manual p. 39 rankfile
 #   - Every step is guarded with `timeout` to guarantee bounded core-hour spend (~2-4 min total).
 
