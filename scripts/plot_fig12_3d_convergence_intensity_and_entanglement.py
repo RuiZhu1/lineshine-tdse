@@ -142,8 +142,8 @@ def gabor_map_3d(t: np.ndarray, acc: np.ndarray, sigma_t: float = 8.5, n_t: int 
     return t_centers / T0_400, ev_m, np.log10(np.maximum(S, 1e-16))
 
 
-def measure_knee_ev(ev: np.ndarray, pn_env: np.ndarray, e_lo: float, e_hi: float, thresh_drop: float = 0.03) -> float:
-    """Estimate DER cutoff knee where smoothed normalized plateau drops to 3% of its plateau median."""
+def measure_knee_ev(ev: np.ndarray, pn_env: np.ndarray, e_lo: float, e_hi: float, thresh_drop: float = 0.25) -> float:
+    """Standard -6 dB (quarter-power) DER plateau cutoff knee above e_lo."""
     m_p = (ev >= e_lo) & (ev <= e_hi)
     if not np.any(m_p):
         return float("nan")
@@ -340,7 +340,9 @@ def main() -> int:
     ax_ins.errorbar([110, 120, 140], [230, 250, 280], yerr=6.2, fmt="^", color=C["black"], ms=4.2, lw=0.8, label=r"Exp.\ (2026)")
     ax_ins.plot([x["cut_he_eV"] for x in audit["intensity_3d"]],
                 [x["measured_der_knee_eV"] for x in audit["intensity_3d"]],
-                "o", color=C["blue"], ms=5.0, label=r"3D+3D TDSE")
+                "o", color=C["blue"], ms=5.2, label=r"3D+3D TDSE")
+    ax_ins.set_xlim(60, 148)
+    ax_ins.set_ylim(130, 305)
     ax_ins.set_xlabel(r"SER cutoff (eV)", fontsize=6.5, labelpad=1.2)
     ax_ins.set_ylabel(r"DER cutoff (eV)", fontsize=6.5, labelpad=1.2)
     ax_ins.tick_params(labelsize=6.2)
