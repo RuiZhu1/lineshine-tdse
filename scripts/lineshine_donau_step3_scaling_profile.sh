@@ -101,15 +101,26 @@ echo "  [two_trans  (2 MPI_Alltoallv/step)]:"
 grep -E '"radial_mode"|"real_wall_ms"|"wall_transpose_ms"' \
   "${OUT_DIR}/scale_${NNODES}n_${CORES}c_Nr480_52ch_2trans.json"
 
-echo "[3/3] 112-channel extreme angular basis probe (Nr=320, lmax=5, Lmax=8, 20 steps)..."
+echo "[3/3] 88-channel extreme angular basis probe (Nr=320, lmax=5, Lmax=8, 20 steps: sym_1trans vs two_trans)..."
 timeout 300 "${HMPI_CMD[@]}" \
   ./bin/qprop2e_mpi --Nr 320 --dr 0.16 --Z 2.0 --S 0 --lmax 5 --Lmax 8 \
-    --vee-mode low_mem --dipole-mode sparse_cheb --pulse sin2 \
+    --vee-mode low_mem --dipole-mode sparse_cheb --radial-mode sym_1trans --pulse sin2 \
     --omega 0.11390838 --E0 0.18 --cycles 6 --dt 0.02 --steps 20 \
     --imag-steps 20 --imag-dt 0.02 --sample-every 1000 --threads 36 \
-  > "${OUT_DIR}/scale_${NNODES}n_${CORES}c_Nr320_l5L8.json"
-grep -E '"n_chan"|"total_unknowns"|"vee_aux_bytes"|"real_wall_ms"|"wall_vee_ms"|"wall_dipole_ms"|"wall_transpose_ms"' \
-  "${OUT_DIR}/scale_${NNODES}n_${CORES}c_Nr320_l5L8.json"
+  > "${OUT_DIR}/scale_${NNODES}n_${CORES}c_Nr320_l5L8_1trans.json"
+echo "  [88ch sym_1trans]:"
+grep -E '"n_chan"|"total_unknowns"|"radial_mode"|"vee_aux_bytes"|"real_wall_ms"|"wall_vee_ms"|"wall_dipole_ms"|"wall_transpose_ms"' \
+  "${OUT_DIR}/scale_${NNODES}n_${CORES}c_Nr320_l5L8_1trans.json"
+
+timeout 300 "${HMPI_CMD[@]}" \
+  ./bin/qprop2e_mpi --Nr 320 --dr 0.16 --Z 2.0 --S 0 --lmax 5 --Lmax 8 \
+    --vee-mode low_mem --dipole-mode sparse_cheb --radial-mode two_trans --pulse sin2 \
+    --omega 0.11390838 --E0 0.18 --cycles 6 --dt 0.02 --steps 20 \
+    --imag-steps 20 --imag-dt 0.02 --sample-every 1000 --threads 36 \
+  > "${OUT_DIR}/scale_${NNODES}n_${CORES}c_Nr320_l5L8_2trans.json"
+echo "  [88ch two_trans]:"
+grep -E '"radial_mode"|"real_wall_ms"|"wall_transpose_ms"' \
+  "${OUT_DIR}/scale_${NNODES}n_${CORES}c_Nr320_l5L8_2trans.json"
 
 rm -f "$RANKFILE"
 echo "[LineShine Step 3 Prof] Complete at $(date)."

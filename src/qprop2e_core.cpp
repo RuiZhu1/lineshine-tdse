@@ -1682,7 +1682,7 @@ Qprop2eSample Qprop2eSolver::measure(double t, bool with_entanglement) const {
     s.p_init = s.norm;
   }
 
-  s.exch_residual = exchange_symmetry_residual();
+  s.exch_residual = with_entanglement ? exchange_symmetry_residual() : -1.0;
 
   // Spatial core/continuum partition P_BB, P_BI, P_II
   double s_bb = 0.0, s_bi = 0.0, s_ii = 0.0;
@@ -1747,12 +1747,14 @@ Qprop2eSample Qprop2eSolver::measure(double t, bool with_entanglement) const {
   s.acc_z = dip_arr[1] * dr2 - 2.0 * s.ez;
 
   if (with_entanglement && s.norm > 1e-18) {
-    // Distributed single-electron RDM purity Tr(rho_1^2) / (Tr rho_1)^2 across m1 = -lmax .. lmax
+    // Distributed single-electron RDM purity Tr(rho_1^2) / (Tr rho_1)^2 across m1 = 0 .. lmax
+    // exploiting exact M_L = 0 azimuthal reflection symmetry (m1 <-> -m1, multiplicity 2 for m1 > 0).
     double tr_rho2_local = 0.0;
     const int P = comm_.size;
     const int rank = comm_.rank;
 
-    for (int m1 = -cfg_.lmax; m1 <= cfg_.lmax; ++m1) {
+    for (int m1 = 0; m1 <= cfg_.lmax; ++m1) {
+      const double mult = (m1 == 0) ? 1.0 : 2.0;
       std::size_t nl1_act = 0, nl2_act = 0;
       std::vector<cplx> M_loc;
       build_m1_slab_matrix(m1, nl1_act, nl2_act, M_loc);
@@ -1789,7 +1791,7 @@ Qprop2eSample Qprop2eSolver::measure(double t, bool with_entanglement) const {
           sum_diag += (iu == iv) ? d2 : (2.0 * d2);
         }
       }
-      tr_rho2_local += sum_diag;
+      tr_rho2_local += mult * sum_diag;
 
       // 2. Off-diagonal rank pairs (p != q) via load-balanced tournament broadcast
       if (P > 1) {
@@ -1835,7 +1837,7 @@ Qprop2eSample Qprop2eSolver::measure(double t, bool with_entanglement) const {
               sum_off += 2.0 * std::norm(dot);
             }
           }
-          tr_rho2_local += sum_off;
+          tr_rho2_local += mult * sum_off;
         }
       }
     }
@@ -2499,7 +2501,8 @@ Qprop2eResult Qprop2eSolver::run_real_time(std::size_t explicit_steps,
     done_step = step + 1;
 
     if (sample_every > 0 && (done_step % sample_every == 0 || done_step == total_steps)) {
-      const bool do_ent = (done_step == total_steps) || ((done_step / sample_every) % 4 == 0);
+      const bool do_ent = (done_step == total_steps) ||
+                          (cfg_.ent_every > 0 && ((done_step / sample_every) % cfg_.ent_every == 0));
       auto m = measure(static_cast<double>(done_step) * cfg_.dt, do_ent);
       if (cfg_.vn_every > 0 && done_step < total_steps &&
           ((done_step / sample_every) % cfg_.vn_every == 0)) {

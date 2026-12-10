@@ -184,6 +184,7 @@ int main(int argc, char** argv) {
     else if (arg == "--max-wall-sec") cfg.max_wall_sec = std::stod(need_val(arg));
     else if (arg == "--core-radius") cfg.core_radius = std::stod(need_val(arg));
     else if (arg == "--schmidt-k") cfg.schmidt_k = std::max(1, std::stoi(need_val(arg)));
+    else if (arg == "--ent-every") cfg.ent_every = static_cast<std::size_t>(std::stoul(need_val(arg)));
     else if (arg == "--vn-every") cfg.vn_every = static_cast<std::size_t>(std::stoul(need_val(arg)));
     else if (arg == "--schmidt-csv") schmidt_csv = need_val(arg);
     else if (arg == "--compare-serial") compare_serial = true;

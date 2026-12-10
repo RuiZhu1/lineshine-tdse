@@ -183,6 +183,7 @@ struct Qprop2eConfig {
   double max_wall_sec = 0.0;
   double core_radius = 5.0;
   int schmidt_k = 24;
+  std::size_t ent_every = 4;    // compute RDM purity/S_lin every N trace samples (0 = endpoints only)
   std::size_t vn_every = 0;
 };
 

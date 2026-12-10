@@ -1,0 +1,100 @@
+{
+  "semiclassical_cw_400nm": {
+    "max_e1_over_Up": 3.172858741455912,
+    "max_der_case1_over_Up": 4.700424538147843,
+    "max_der_case2_over_Up": 5.5499055245828535
+  },
+  "intensity_scan": [
+    {
+      "intensity_1e15": 1.5,
+      "E0_au": 0.2067408973043252,
+      "Up_eV": 22.4094975155951,
+      "cut_he_eV": 95.62550712443647,
+      "cut_hep_eV": 125.45590712443646,
+      "cut_der47_eV": 183.88164837298507,
+      "cut_der55_eV": 202.9297212612409,
+      "measured_der_cutoff_eV": 212.73008698836233,
+      "final_norm": 0.5118450879218025,
+      "final_s_lin": 0.2028346396810772,
+      "csv": "/home/marcelo-group/Desktop/lineshine-tdse/results/day1_manuscript/he1d_400nm_I150.csv"
+    },
+    {
+      "intensity_1e15": 2.25,
+      "E0_au": 0.2532048536803675,
+      "Up_eV": 33.61424627339264,
+      "cut_he_eV": 131.14456068665464,
+      "cut_hep_eV": 160.97496068665464,
+      "cut_der47_eV": 236.31987255947755,
+      "cut_der55_eV": 264.8919818918613,
+      "measured_der_cutoff_eV": 267.9217800167495,
+      "final_norm": 0.281107988019445,
+      "final_s_lin": 0.4408910846086701,
+      "csv": "/home/marcelo-group/Desktop/lineshine-tdse/results/natphot2026/np2026_1d_he_full.csv"
+    },
+    {
+      "intensity_1e15": 3.0,
+      "E0_au": 0.29237578086495997,
+      "Up_eV": 44.8189950311902,
+      "cut_he_eV": 166.66361424887293,
+      "cut_hep_eV": 196.49401424887293,
+      "cut_der47_eV": 288.7580967459701,
+      "cut_der55_eV": 326.8542425224818,
+      "measured_der_cutoff_eV": 312.17196197108797,
+      "final_norm": 0.1163259187141686,
+      "final_s_lin": 0.5235892448484984,
+      "csv": "/home/marcelo-group/Desktop/lineshine-tdse/results/day1_manuscript/he1d_400nm_I300.csv"
+    }
+  ],
+  "vee_dial": [
+    {
+      "vee_scale": 0.0,
+      "imag_final_energy": -4.000109047439532,
+      "gs_s_lin": 3.33066907387547e-15,
+      "final_s_lin": 0,
+      "final_norm": 0.9996097502292479,
+      "der_band_245_280_mean": 4.859142565919669e-17,
+      "csv": "/home/marcelo-group/Desktop/lineshine-tdse/results/natphot2026/np2026_1d_he_vee0.csv"
+    },
+    {
+      "vee_scale": 0.25,
+      "imag_final_energy": -3.710580840028198,
+      "gs_s_lin": 0.001323576185842779,
+      "final_s_lin": 0.001640426436043452,
+      "final_norm": 0.9919728865586318,
+      "der_band_245_280_mean": 2.2195824402575903e-12,
+      "csv": "/home/marcelo-group/Desktop/lineshine-tdse/results/day1_manuscript/he1d_400nm_vee025.csv"
+    },
+    {
+      "vee_scale": 0.5,
+      "imag_final_energy": -3.430236317103065,
+      "gs_s_lin": 0.005881152697492009,
+      "final_s_lin": 0.009822379418332305,
+      "final_norm": 0.9051069227094323,
+      "der_band_245_280_mean": 4.353342948983854e-12,
+      "csv": "/home/marcelo-group/Desktop/lineshine-tdse/results/day1_manuscript/he1d_400nm_vee050.csv"
+    },
+    {
+      "vee_scale": 0.75,
+      "imag_final_energy": -3.160609473371256,
+      "gs_s_lin": 0.0147245558077006,
+      "final_s_lin": 0.07287796214749542,
+      "final_norm": 0.6017998322584496,
+      "der_band_245_280_mean": 1.0663080962539993e-12,
+      "csv": "/home/marcelo-group/Desktop/lineshine-tdse/results/day1_manuscript/he1d_400nm_vee075.csv"
+    },
+    {
+      "vee_scale": 1.0,
+      "imag_final_energy": -2.90359132941301,
+      "gs_s_lin": 0.02913939255945619,
+      "final_s_lin": 0.4408910846086701,
+      "final_norm": 0.281107988019445,
+      "der_band_245_280_mean": 3.6896802201117e-13,
+      "csv": "/home/marcelo-group/Desktop/lineshine-tdse/results/natphot2026/np2026_1d_he_full.csv"
+    }
+  ],
+  "extra_3d_benchmarks": {
+    "he_plus_1s_energy": -2.000037554146031,
+    "he_triplet_1s2s_energy": -2.175360291564402,
+    "he_triplet_1s2s_svn": 0.6973546030893734
+  }
+}
