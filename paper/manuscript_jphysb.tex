@@ -5,6 +5,12 @@
 \usepackage{bm}
 \usepackage[numbers,sort&compress]{natbib}
 
+% Prevent medium-sized figures from stranding on half-empty float-only pages
+\renewcommand{\topfraction}{0.85}
+\renewcommand{\bottomfraction}{0.80}
+\renewcommand{\textfraction}{0.10}
+\renewcommand{\floatpagefraction}{0.75}
+
 \newcommand{\au}{\mathrm{a.u.}}
 \newcommand{\eV}{\mathrm{eV}}
 \newcommand{\Up}{U_{\mathrm{p}}}
