@@ -1,19 +1,9 @@
-\documentclass[aps,pra,twocolumn,superscriptaddress,floatfix,longbibliography]{revtex4-2}
+\documentclass{iopjournal}
 
 \usepackage{amsmath,amssymb,amsfonts}
-\usepackage{graphicx}
 \usepackage{booktabs}
-\usepackage{dcolumn}
 \usepackage{bm}
-\usepackage{xcolor}
-\usepackage{hyperref}
-
-\hypersetup{
-  colorlinks=true,
-  linkcolor=blue!70!black,
-  citecolor=blue!70!black,
-  urlcolor=blue!70!black
-}
+\usepackage[numbers,sort&compress]{natbib}
 
 \newcommand{\au}{\mathrm{a.u.}}
 \newcommand{\eV}{\mathrm{eV}}
@@ -24,39 +14,44 @@
 \newcommand{\SvN}{S_{\mathrm{vN}}}
 \newcommand{\todo}[1]{\textcolor{red!75!black}{\textbf{[PENDING: #1]}}}
 
+\fancyhead[L]{{\small \sf IOP Publishing}\hspace{5mm} {\it J. Phys. B: At. Mol. Opt. Phys.} (Draft)}
+\fancyhead[R]{R Zhu and M F Ciappina}
+
 \begin{document}
+
+\articletype{Paper}
 
 \title{Two-Cutoff Correlated High-Harmonic Generation and Electron-Pair Entanglement in Full 3D+3D Helium Driven at 400~nm: Algorithms, Correlation Dissection, and 2,304-Core ARMv8+SVE Scaling}
 
-\author{Rui Zhu}
-\affiliation{Physics Program, Guangdong Technion -- Israel Institute of Technology, Shantou, Guangdong 515063, China}
-\affiliation{Department of Physics, Technion -- Israel Institute of Technology, Haifa 32000, Israel}
+\author{Rui Zhu$^{1,2}$ and Marcelo F. Ciappina$^{1,2,*}$}
 
-\author{Marcelo F. Ciappina}
-\affiliation{Physics Program, Guangdong Technion -- Israel Institute of Technology, Shantou, Guangdong 515063, China}
-\affiliation{Department of Physics, Technion -- Israel Institute of Technology, Haifa 32000, Israel}
+\affil{$^1$Physics Program, Guangdong Technion -- Israel Institute of Technology, Shantou, Guangdong 515063, China}
 
-\date{\today}
+\affil{$^2$Department of Physics, Technion -- Israel Institute of Technology, Haifa 32000, Israel}
+
+\affil{$^*$Author to whom any correspondence should be addressed.}
+
+\email{marcelo.ciappina@gtiit.edu.cn}
+
+\keywords{high-harmonic generation, double-electron recombination, two-electron TDSE, electron correlation, two-electron entanglement, helium, many-core ARMv8+SVE supercomputing}
 
 \begin{abstract}
-The recent experimental observation of a secondary high-harmonic plateau extending well beyond the single-active-electron (SAE) cutoff in 400~nm UV-driven helium~\cite{Wang2026NatPhot} has confirmed double-electron recombination (DER) up to $I_0 + (4.7\text{--}5.5)\,\Up$ as a photonic probe of attosecond electron--electron correlation. Yet existing theoretical support relies predominantly on reduced-dimensional (1D+1D) models, leaving full three-dimensional two-electron (3D+3D) convergence, correlation dissection, and entanglement signatures largely unexplored at realistic ultraviolet intensities. Here we present an open-source, hybrid MPI+OpenMP C++17 two-electron time-dependent Schr\"odinger equation (TDSE) solver tailored for next-generation ARMv8+SVE many-core supercomputers (NSCCSZ LineShine, 608 cores/node) and apply it to dissect correlated DER in helium. Algorithmically, we introduce (i) an $O(1)$-in-$N_r$ block-$L$ Horner--Chebyshev electron--electron repulsion propagator, (ii) an exact unitary $O(N_{\mathrm{chan}})$ sparse compressed-sparse-row (CSR) Chebyshev dipole propagator achieving up to $31.5\times$ dipole acceleration ($16.6\times$ live at 52 coupled channels), and (iii) an exact exchange-symmetry single-transpose alternating-direction implicit (\texttt{sym\_1trans}) scheme that halves global \texttt{MPI\_Alltoallv} communication while preserving exchange symmetry to $\sim 10^{-15}$. Across 1 to 4 LineShine nodes (576 to 2,304 compute cores), the 3D+3D solver achieves $93.4\%\text{--}96.7\%$ strong-scaling efficiency and exceeds $1.00\times 10^9$ complex unknown$\cdot$steps/s on $1.20\times 10^7$ coupled 3D unknowns. Physically, combining first-principles semiclassical 2e trajectories ($3.173\,\Up$ SER; $4.700\,\Up$ and $5.550\,\Up$ DER), continuous correlation-dial scans ($V_{ee}\to\lambda_{ee}V_{ee}$), and live 4-node 3D+3D helium simulations with smooth WKB-calibrated quartic absorbers ($14\text{--}19$ orders dynamic range), we demonstrate that switching off electron--electron correlation ($V_{ee}=0$) completely destroys the secondary DER plateau ($>10^4\times$ suppression) and establishes a direct quantitative link between DER onset and laser-driven two-electron entanglement. \todo{Insert final live 4-node 3D+3D He DER yield ratio and convergence summary from Jobs 2480699--2480700.}
+The recent experimental observation of a secondary high-harmonic plateau extending well beyond the single-active-electron (SAE) cutoff in 400~nm ultraviolet-driven helium has confirmed double-electron recombination (DER) up to $I_0 + (4.7\text{--}5.5)\,\Up$ as a photonic probe of attosecond electron--electron correlation. Yet existing theoretical modeling relies predominantly on collinear one-dimensional models, leaving full three-dimensional two-electron (3D+3D) convergence, correlation dissection, and entanglement signatures largely unexplored at ultraviolet intensities. Here we present an open-source hybrid MPI+OpenMP C++17 two-electron time-dependent Schr\"odinger equation (TDSE) solver tailored for ARMv8+SVE many-core supercomputers (NSCCSZ LineShine, 608 cores per node) and apply it to dissect correlated DER in helium. Algorithmically, we introduce an $O(1)$-in-$N_r$ block-$L$ Horner--Chebyshev electron--electron repulsion propagator, an exact unitary $O(N_{\mathrm{chan}})$ sparse compressed-sparse-row (CSR) Chebyshev dipole propagator achieving up to $31.5\times$ dipole acceleration ($16.6\times$ live at 52 coupled channels), and an exact exchange-symmetry single-transpose alternating-direction implicit (\texttt{sym\_1trans}) scheme that halves global \texttt{MPI\_Alltoallv} communication while preserving exchange symmetry to $\sim 10^{-15}$. Across 1 to 4 LineShine nodes (576 to 2,304 compute cores), the 3D+3D solver achieves $93.4\%\text{--}96.7\%$ strong-scaling efficiency and exceeds $1.00\times 10^9$ complex unknown$\cdot$steps/s on $1.20\times 10^7$ unknowns. Combining first-principles semiclassical trajectories ($3.173\,\Up$ single-electron; $4.700\,\Up$ and $5.550\,\Up$ DER), continuous correlation-dial scans ($V_{ee}\to\lambda_{ee}V_{ee}$), and live 4-node 3D+3D helium simulations with smooth quartic absorbers ($14\text{--}19$ orders dynamic range), we show that disabling $V_{ee}$ destroys the secondary DER plateau ($>10^4\times$ suppression) and links DER emergence directly to laser-driven two-electron entanglement. \todo{Insert final live 4-node 3D+3D He DER ratio and convergence summary from Jobs 2480699--2480700.}
 \end{abstract}
-
-\maketitle
 
 % ============================================================================
 \section{Introduction}
 \label{sec:intro}
 % ============================================================================
-High-order harmonic generation (HHG) provides tabletop coherent extreme-ultraviolet (EUV) and soft-X-ray radiation with attosecond temporal resolution~\cite{Krause1992PRL,Corkum1993PRL,Lewenstein1994PRA}. For more than three decades, HHG cutoffs in atomic gases have been governed by the single-active-electron (SAE) three-step law, $\hbar\Omega_{\mathrm{SER}} = \Ip^{(1)} + 3.17\,\Up$, where $\Ip^{(1)}$ is the first ionization potential and $\Up = E_0^2/(4\omega^2)$ is the ponderomotive energy of a free electron in a driving field of peak amplitude $E_0$ and angular frequency $\omega$ (atomic units $\hbar = m_e = e = 1$ are used throughout unless stated otherwise).
+High-order harmonic generation (HHG) provides tabletop coherent extreme-ultraviolet (EUV) and soft-X-ray radiation with attosecond temporal resolution~\cite{Krause1992PRL,Corkum1993PRL,Lewenstein1994PRA}. For more than three decades, HHG cutoffs in atomic gases have been framed by the single-active-electron (SAE) three-step law, $\hbar\Omega_{\mathrm{SER}} = \Ip^{(1)} + 3.17\,\Up$, where $\Ip^{(1)}$ is the first ionization potential and $\Up = E_0^2/(4\omega^2)$ is the ponderomotive energy in a laser field of peak amplitude $E_0$ and angular frequency $\omega$ (atomic units $\hbar = m_e = e = 1$ are used throughout unless stated otherwise).
 
-Theoretical studies have long predicted that nonsequential double ionization~\cite{Walker1994PRL,Lein2000PRL} and correlated double-electron recombination (DER) can imprint a faint secondary harmonic plateau extending far past the SAE limit~\cite{Lappas1996JPB,Koval2007PRL,Hansen2016PRA,Chacon2016PRA,Tikhomirov2017PRL,Abanador2018PRA,Wozniak2022JCP}. In particular, Koval \emph{et al.}~\cite{Koval2007PRL} identified nonsequential double recombination in intense laser fields, and Chac\'on, Ciappina, and Lewenstein~\cite{Chacon2016PRA} analyzed two-electron recombination trajectories and their cutoff extension. Very recently, Wang \emph{et al.}~\cite{Wang2026NatPhot} reported the first direct experimental observation of this secondary correlated plateau in helium gas driven by intense 400~nm ultraviolet pulses ($I > 2\times 10^{15}\;\mathrm{W/cm^2}$), resolving both the conventional SER cutoff around $120\text{--}140\;\eV$ and a weak DER extension reaching $270\text{--}280\;\eV$ with linear scaling $I_0 + (4.7\text{--}5.5)\,\Up$ ($I_0 = \Ip^{(1)}+\Ip^{(2)} = 79.0\;\eV$).
+Theoretical studies have long predicted that nonsequential double ionization~\cite{Walker1994PRL,Lein2000PRL} and correlated double-electron recombination (DER) generate a faint secondary harmonic plateau extending far past the SAE limit~\cite{Lappas1996JPB,Koval2007PRL,Hansen2016PRA,Chacon2016PRA,Tikhomirov2017PRL,Abanador2018PRA,Wozniak2022JCP}. In particular, Koval \emph{et al.}~\cite{Koval2007PRL} identified nonsequential double recombination in intense laser fields, and Chac\'on, Ciappina, and Lewenstein~\cite{Chacon2016PRA} analyzed two-electron recombination trajectories and their cutoff extension. Very recently, Wang \emph{et al.}~\cite{Wang2026NatPhot} reported the first direct experimental observation of this secondary correlated plateau in helium driven by intense 400~nm ultraviolet pulses ($I > 2\times 10^{15}\;\mathrm{W/cm^2}$), resolving both the conventional SER cutoff around $120\text{--}140\;\eV$ and a weak DER extension reaching $270\text{--}280\;\eV$ with scaling $I_0 + (4.7\text{--}5.5)\,\Up$ ($I_0 = \Ip^{(1)}+\Ip^{(2)} = 79.0\;\eV$).
 
-Crucially, however, the time-dependent Schr\"odinger equation (TDSE) modeling accompanying Ref.~\cite{Wang2026NatPhot} was restricted to a collinear 1D+1D soft-core helium model, which yielded a DER-to-SER intensity ratio of $\sim 10^{-10}$ (compared with $\sim 10^{-4}$ experimentally) and explicitly left full 3D+3D correlated two-electron dynamics, angular correlation multipoles, and electron-pair entanglement probes~\cite{CruzRodriguez2024NRP} as open challenges. Solving the full six-dimensional (five active spatial degrees of freedom for linearly polarized light with $M_L=0$) two-electron TDSE for helium~\cite{Parker1998JPB,Feist2008PRA} is notoriously demanding because resolving a $10^{-10}\text{--}10^{-14}$ secondary HHG plateau simultaneously requires: (i) large radial grids and smooth, reflection-free absorbing boundaries; (ii) converged coupled angular channels $(l_1,l_2;L)$ and multipole expansions $k\le K_{\max}$; (iii) strict time-step control to avoid centrifugal grid-edge artifacts; and (iv) high strong-scaling efficiency across thousands of cores.
+Crucially, however, the time-dependent Schr\"odinger equation (TDSE) modeling accompanying Ref.~\cite{Wang2026NatPhot} was restricted to a collinear 1D+1D soft-core helium model, yielding a DER-to-SER intensity ratio of $\sim 10^{-10}$ (compared with $\sim 10^{-4}$ experimentally) and explicitly leaving full 3D+3D correlated two-electron dynamics, angular correlation multipoles, and electron-pair entanglement probes~\cite{CruzRodriguez2024NRP} as open challenges. Solving the full six-dimensional (five active spatial degrees of freedom for linearly polarized light with $M_L=0$) two-electron TDSE for helium~\cite{Parker1998JPB,Feist2008PRA} is notoriously demanding because resolving a $10^{-10}\text{--}10^{-14}$ secondary HHG plateau simultaneously requires: (i) large radial grids and smooth, reflection-free absorbing boundaries; (ii) converged coupled angular channels $(l_1,l_2;L)$ and multipole expansions $k\le K_{\max}$; (iii) strict time-step control to eliminate centrifugal grid-edge artifacts; and (iv) high strong-scaling efficiency across thousands of cores.
 
-Notably, the 400~nm UV driving regime of Ref.~\cite{Wang2026NatPhot} presents a uniquely favorable physical window for \emph{ab initio} 3D+3D partial-wave TDSE: compared with 800~nm near-infrared fields at identical field strength, the quiver radius $\alpha_0 = E_0/\omega^2$ shrinks by a factor of four, keeping the angular momentum distribution compact ($L_{\max}\sim 6\text{--}10$, $52\text{--}106$ coupled channels) while still propelling $I_0 + 5.5\,\Up$ deep into the $150\text{--}265\;\eV$ EUV--soft-X-ray band.
+Notably, the 400~nm UV driving regime of Ref.~\cite{Wang2026NatPhot} provides a uniquely favorable window for \emph{ab initio} 3D+3D partial-wave TDSE: compared with 800~nm near-infrared fields at identical field strength, the quiver radius $\alpha_0 = E_0/\omega^2$ shrinks by a factor of four, keeping the angular momentum distribution compact ($L_{\max}\sim 6\text{--}10$, $52\text{--}106$ coupled channels) while still propelling $I_0 + 5.5\,\Up$ deep into the $150\text{--}265\;\eV$ EUV--soft-X-ray band.
 
-In this work, we exploit this regime by developing and benchmarking a unified, open-source C++17 hybrid MPI+OpenMP TDSE platform (\texttt{lineshine-tdse}) engineered for the Shenzhen Supercomputer Center's ARMv8+SVE many-core LineShine architecture (608 cores per node). First, we establish rigorous verification across single-electron Qprop benchmarks~\cite{Bauer2006CPC,Tulsky2020CPC}, exact two-electron helium ground and triplet states~\cite{Pekeris1958PR}, smooth quartic absorber dynamic-range calibration ($14\text{--}19$ orders), and cross-node MPI-IO checkpointing. Second, we present three algorithmic advances—\texttt{low\_mem} $V_{ee}$, sparse CSR Chebyshev dipole propagation, and exact exchange-symmetry single-transpose ADI (\texttt{sym\_1trans})—achieving $93.4\%\text{--}96.7\%$ strong-scaling efficiency up to 2,304 compute cores. Third, we dissect the DER mechanism through semiclassical 2e trajectory overlays, continuous $V_{ee}\to\lambda_{ee}V_{ee}$ correlation tuning, and live 4-node 3D+3D helium simulations directly contrasting full correlation ($V_{ee}=1$), uncorrelated two-electron evolution ($V_{ee}=0$), monopole-only screening ($K_{\max}=0$), and 3D Tong--Lin SAE~\cite{Tong2005JPB} dynamics.
+In this work, we exploit this regime by developing and benchmarking an open-source C++17 hybrid MPI+OpenMP TDSE platform (\texttt{lineshine-tdse}) engineered for the National Supercomputing Center in Shenzhen's ARMv8+SVE many-core LineShine architecture (608 cores per node). First, we establish rigorous verification across single-electron Qprop benchmarks~\cite{Bauer2006CPC,Tulsky2020CPC}, exact two-electron helium ground and triplet states~\cite{Pekeris1958PR}, smooth quartic absorber calibration ($14\text{--}19$ orders dynamic range), and cross-node MPI-IO checkpointing. Second, we present three algorithmic advances—\texttt{low\_mem} $V_{ee}$, sparse CSR Chebyshev dipole propagation, and exact exchange-symmetry single-transpose ADI (\texttt{sym\_1trans})—achieving $93.4\%\text{--}96.7\%$ strong-scaling efficiency up to 2,304 compute cores. Third, we dissect the DER mechanism through semiclassical 2e trajectory overlays, continuous $V_{ee}\to\lambda_{ee}V_{ee}$ correlation tuning, and live 4-node 3D+3D helium simulations directly contrasting full correlation ($V_{ee}=1$), uncorrelated evolution ($V_{ee}=0$), monopole-only screening ($K_{\max}=0$), and 3D Tong--Lin SAE~\cite{Tong2005JPB} dynamics.
 
 % ============================================================================
 \section{Theoretical Framework and Many-Core Algorithms}
@@ -69,7 +64,7 @@ For a two-electron atom with nuclear charge $Z$ (for He, $Z=2$) interacting with
   \hat{H}(t) = \hat{h}_1 + \hat{h}_2 + \lambda_{ee}\frac{1}{|\mathbf{r}_1 - \mathbf{r}_2|} + E_z(t)(z_1 + z_2),
   \label{eq:H2e}
 \end{equation}
-where $\hat{h}_j = -\frac{1}{2}\nabla_j^2 - Z/r_j - i W_{\mathrm{im}}(r_j)$ and we introduce a dimensionless correlation dial $\lambda_{ee}\in[0,1]$ enabling controlled comparisons between exact correlated helium ($\lambda_{ee}=1$) and an uncorrelated two-electron reference ($\lambda_{ee}=0$) on the identical radial and angular basis.
+where $\hat{h}_j = -\frac{1}{2}\nabla_j^2 - Z/r_j - i W_{\mathrm{im}}(r_j)$ and $\lambda_{ee}\in[0,1]$ is a continuous correlation dial enabling controlled comparisons between exact correlated helium ($\lambda_{ee}=1$) and an uncorrelated two-electron reference ($\lambda_{ee}=0$) on the identical radial and angular basis.
 
 Exploiting cylindrical symmetry ($M_L=0$), we expand the spatial wavefunction in coupled bipolar spherical harmonics $\mathcal{Y}_{l_1 l_2}^{L0}(\hat{\mathbf{r}}_1,\hat{\mathbf{r}}_2)$:
 \begin{equation}
@@ -84,10 +79,7 @@ where each channel $\alpha=(l_1,l_2,L)$ satisfies $|l_1-l_2|\le L\le\min(l_1+l_2
 
 Time evolution uses symmetric second-order Strang splitting per step $\Delta t$:
 \begin{equation}
-\begin{aligned}
-  \hat{U}(\Delta t) ={}& e^{-i\frac{\Delta t}{2}\hat{V}_{ee}}\,e^{-i\frac{\Delta t}{2}\hat{V}_{\mathrm{dip}}}\,\hat{U}_{r_1}(\Delta t)\,\hat{U}_{r_2}(\Delta t) \\
-  &\times e^{-i\frac{\Delta t}{2}\hat{V}_{\mathrm{dip}}}\,e^{-i\frac{\Delta t}{2}\hat{V}_{ee}}.
-\end{aligned}
+  \hat{U}(\Delta t) = e^{-i\frac{\Delta t}{2}\hat{V}_{ee}}\,e^{-i\frac{\Delta t}{2}\hat{V}_{\mathrm{dip}}}\,\hat{U}_{r_1}(\Delta t)\,\hat{U}_{r_2}(\Delta t)\,e^{-i\frac{\Delta t}{2}\hat{V}_{\mathrm{dip}}}\,e^{-i\frac{\Delta t}{2}\hat{V}_{ee}}.
   \label{eq:strang}
 \end{equation}
 Radial kinetic-plus-nuclear steps $\hat{U}_{r_j}(\Delta t)$ employ Muller's $O(\Delta r^4)$ Numerov tridiagonal Crank--Nicolson scheme~\cite{Muller1999LP,Bauer2006CPC} with cusp correction at $r=\Delta r$ for $l=0$.
@@ -100,7 +92,7 @@ For the length-gauge dipole coupling $\hat{V}_{\mathrm{dip}} = E_z(t)(r_1\mathbf
 \subsection{Exact Exchange-Symmetry Single-Transpose ADI (\texttt{sym\_1trans})}
 Across $P$ MPI ranks, $\Phi_\alpha(r_1,r_2)$ is slab-decomposed along $r_1$. In conventional two-transpose ADI (\texttt{two\_trans}), applying $\hat{U}_{r_2}$ locally is followed by an \texttt{MPI\_Alltoallv} slab transpose $(r_1,r_2)\to(r_2,r_1)$, a local $\hat{U}_{r_1}$ sweep, and a second \texttt{MPI\_Alltoallv} back-transpose. Phase profiling on 1--4 LineShine nodes revealed that these two global transposes consume $53\%\text{--}63\%$ of total wall time (Table~\ref{tab:scaling}).
 
-Crucially, because the single-electron radial operators are identical for both electrons ($\hat{h}_1 \equiv \hat{h}_2$), after applying $\hat{U}_{r_2}$ and executing a \emph{single} \texttt{MPI\_Alltoallv} transpose into $\Phi^T_\alpha(r_2,r_1)$ followed by the local sweep along the contiguous $r_1$ axis, the resulting array equals $(\hat{U}_{r_1}\hat{U}_{r_2}\Phi)_\alpha(r_2,r_1)$. Applying the exact exchange involution~(\ref{eq:exch_sym}) locally with zero inter-rank communication,
+Because the single-electron radial operators are identical for both electrons ($\hat{h}_1 \equiv \hat{h}_2$), after applying $\hat{U}_{r_2}$ and executing a \emph{single} \texttt{MPI\_Alltoallv} transpose into $\Phi^T_\alpha(r_2,r_1)$ followed by the local sweep along the contiguous $r_1$ axis, the resulting array equals $(\hat{U}_{r_1}\hat{U}_{r_2}\Phi)_\alpha(r_2,r_1)$. Applying the exact exchange involution~(\ref{eq:exch_sym}) locally with zero inter-rank communication,
 \begin{equation}
   \Phi_\alpha(r_1,r_2) \leftarrow (-1)^{l_1+l_2-L+S}\,\Phi^T_{\mathrm{swap}(\alpha)}(r_1,r_2),
   \label{eq:sym1trans}
@@ -117,16 +109,18 @@ To correlate DER harmonic emission with electron-pair entanglement, we evaluate 
 \section{Verification and Atomic Benchmarks}
 \label{sec:verification}
 % ============================================================================
-All solvers pass an automated 12-test verification suite (including native multi-process MPI and MPI-IO restart checks) summarized in Table~\ref{tab:verification}. Single-electron 3D hydrogen reproduces the Bauer--Koval Qprop reference energy~\cite{Bauer2006CPC} to $0.0\;\au$, bit-exact OpenMP equivalence ($\max|\Delta\Psi|=0$), and $14$-order reflection-free harmonic decay out to H50 with $1.12\times 10^5\times$ median odd-to-even suppression (Fig.~\ref{fig:fig6}). In full 3D+3D helium ($\Delta r=0.10$, $\Delta\tau=0.005$), imaginary-time relaxation converges monotonically with $l_{\max}=0\to 5$ from $-2.87835$ to $-2.90329\;\au$, within $0.015\%$ of the exact Pekeris value ($-2.903724\;\au$)~\cite{Pekeris1958PR}. Cross-node MPI-IO checkpointing (16 ranks on 1 node restarted on 32 ranks across 2 LineShine nodes over \texttt{/home/share}) reproduces energy to $|\Delta E|=8.88\times 10^{-16}\;\au$ and dipole acceleration to $\max|\Delta a_z|=2.98\times 10^{-19}$.
+All solvers pass an automated 12-test verification suite (including native multi-process MPI and MPI-IO restart checks) summarized in Table~\ref{tab:verification}. Single-electron 3D hydrogen reproduces the Bauer--Koval Qprop reference energy~\cite{Bauer2006CPC} to $0.0\;\au$, bit-exact OpenMP equivalence ($\max|\Delta\Psi|=0$), and $14$-order reflection-free harmonic decay out to H50 with $1.12\times 10^5\times$ median odd-to-even suppression (figure~\ref{fig:fig6}). In full 3D+3D helium ($\Delta r=0.10$, $\Delta\tau=0.005$), imaginary-time relaxation converges monotonically with $l_{\max}=0\to 5$ from $-2.87835$ to $-2.90329\;\au$, within $0.015\%$ of the exact Pekeris value ($-2.903724\;\au$)~\cite{Pekeris1958PR}. Cross-node MPI-IO checkpointing (16 ranks on 1 node restarted on 32 ranks across 2 LineShine nodes over \texttt{/home/share}) reproduces energy to $|\Delta E|=8.88\times 10^{-16}\;\au$ and dipole acceleration to $\max|\Delta a_z|=2.98\times 10^{-19}$.
 
-\begin{table*}[t]
+\begin{table}[htbp]
 \caption{Summary of verified atomic ground-state benchmarks, parallel exactness audits, and live Shenzhen LineShine (ARMv8+SVE + HMPI 2.3.0) verification metrics.}
 \label{tab:verification}
-{\footnotesize
-\begin{ruledtabular}
-\begin{tabular}{lll}
+\centering
+\setlength{\tabcolsep}{4pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{l l l}
+\toprule
 Benchmark / Verification Test & Computed Value & Reference / Exact Residual \\
-\hline
+\midrule
 3D $\mathrm{H}(1s)$ ground state ($\Delta r=0.20$) & $-0.5001510772159701\;\au$ & $-0.5001510772159702$~\cite{Bauer2006CPC} ($|\Delta E|=10^{-16}$) \\
 3D $\mathrm{He}(1s^2,{}^1S)$ ($l_{\max}=0\to 5$, $\Delta r=0.10$) & $-2.87835 \to -2.90329\;\au$ & $-2.903724\;\au$~\cite{Pekeris1958PR} ($0.015\%$ err) \\
 3D $\mathrm{He}(1s^2)$ uncorrelated ($\lambda_{ee}=0$) & $-4.00121\;\au$, $\SvN=0$ & Exact $-4.00000\;\au$, $\SvN=0$ \\
@@ -137,13 +131,13 @@ Benchmark / Verification Test & Computed Value & Reference / Exact Residual \\
 1e 24-cyc H 800~nm HHG (quartic $r^4$ CAP, H1--H50) & $10^0\to 10^{-14}$ clean decay & Median Odd/Even $= 1.12\times 10^5\times$ \\
 2e \texttt{sym\_1trans} vs.\ \texttt{two\_trans} ($S=0,1$, 3-rank MPI) & $|\Delta E|\le 8.88\times 10^{-16}$ & $\max|\Delta a_z|\le 5.42\times 10^{-19}$ \\
 Live LineShine 16$\to$32-rank MPI-IO restart (\texttt{/home/share}) & $|\Delta E|=8.88\times 10^{-16}$ & $|\Delta N|\le 1.1\times 10^{-15}$, $|\Delta a_z|\le 3.0\times 10^{-19}$ \\
-\end{tabular}
-\end{ruledtabular}}
-\end{table*}
+\bottomrule
+\end{tabular}}
+\end{table}
 
-\begin{figure}[t]
+\begin{figure}[htbp]
   \centering
-  \includegraphics[width=\columnwidth]{../figures/fig6_marcelo_qprop1e_strict_validation.pdf}
+  \includegraphics[width=0.96\textwidth]{../figures/fig6_marcelo_qprop1e_strict_validation.pdf}
   \caption{Strict single-electron verification on 24-cycle trapezoidal 800~nm H(1s) ($E_0=0.045\;\au$) with smooth quartic $r^4$ CAP plotted beyond the cutoff to harmonic H50, showing clean 14-order spectral decay ($10^0\to 10^{-14}$), $1.12\times 10^5\times$ median odd-to-even suppression, and smooth wavefunction norm monitoring.}
   \label{fig:fig6}
 \end{figure}
@@ -152,25 +146,25 @@ Live LineShine 16$\to$32-rank MPI-IO restart (\texttt{/home/share}) & $|\Delta E
 \section{Semiclassical and 1D+1D Mechanism of Two-Cutoff DER}
 \label{sec:semiclassical}
 % ============================================================================
-Before presenting full 3D+3D helium dynamics, we establish a direct quantitative bridge to the 400~nm experiment and 1D+1D TDSE of Wang \emph{et al.}~\cite{Wang2026NatPhot} (Fig.~\ref{fig:fig9} and Fig.~\ref{fig:fig10}). Using an 8-cycle $\sin^2$ pulse at $\lambda=400\;\mathrm{nm}$, $I=2.25\times 10^{15}\;\mathrm{W/cm^2}$ ($\Up=33.61\;\eV$) with a WKB-calibrated quartic CAP ($W_{\mathrm{im}}=55\;\au$, $V_{\max}=5.0\;\au$), our 1D+1D soft-core helium solver resolves 19 orders of magnitude ($10^0\to 1.5\times 10^{-19}$), clearly capturing the neutral He SER cutoff ($131.1\;\eV$), the $\mathrm{He}^+$ cutoff ($161.0\;\eV$), and the weak correlated DER secondary plateau ($10^{-11}\text{--}10^{-13}$) terminating near $I_0 + 5.5\,\Up = 264.9\;\eV$ (Fig.~\ref{fig:fig9}(a)--(b)).
+Before presenting full 3D+3D helium dynamics, we establish a direct quantitative bridge to the 400~nm experiment and 1D+1D TDSE of Wang \emph{et al.}~\cite{Wang2026NatPhot} (figures~\ref{fig:fig9} and~\ref{fig:fig10}). Using an 8-cycle $\sin^2$ pulse at $\lambda=400\;\mathrm{nm}$, $I=2.25\times 10^{15}\;\mathrm{W/cm^2}$ ($\Up=33.61\;\eV$) with a WKB-calibrated quartic CAP ($W_{\mathrm{im}}=55\;\au$, $V_{\max}=5.0\;\au$), our 1D+1D soft-core helium solver resolves 19 orders of magnitude ($10^0\to 1.5\times 10^{-19}$), clearly capturing the neutral He SER cutoff ($131.1\;\eV$), the $\mathrm{He}^+$ cutoff ($161.0\;\eV$), and the weak correlated DER secondary plateau ($10^{-11}\text{--}10^{-13}$) terminating near $I_0 + 5.5\,\Up = 264.9\;\eV$ (figure~\ref{fig:fig9}(a)--(b)).
 
-\begin{figure*}[t]
+\begin{figure}[htbp]
   \centering
   \includegraphics[width=\textwidth]{../figures/fig9_natphot2026_der_replication_and_vee_switch.pdf}
   \caption{(a)--(b) Replication of the 400~nm, $2.25\times 10^{15}\;\mathrm{W/cm^2}$ two-cutoff DER spectrum of Wang \emph{et al.}~\cite{Wang2026NatPhot} alongside the controlled $V_{ee}=0$ (uncorrelated) and SAE tests: switching off $V_{ee}$ shifts the 1e cutoff to $\mathrm{He}^+$ ($161\;\eV$) and destroys the DER plateau by $7.6\times 10^3\times$ (mean over $245\text{--}280\;\eV$, $>10^4\times$ peak). (c) Monotonic variational convergence of the 3D+3D $\mathrm{He}(1s^2)$ ground state vs.\ $l_{\max}=0\dots 5$ onto the exact Pekeris limit ($0.015\%$). (d) Scaling advantage of $O(N_{\mathrm{chan}})$ \texttt{sparse\_cheb} over $O(N_{\mathrm{chan}}^3)$ \texttt{dense\_cn} up to 106 coupled 3D channels ($31.5\times$ faster dipole).}
   \label{fig:fig9}
-\end{figure*}
+\end{figure}
 
-Turning off electron--electron correlation ($\lambda_{ee}=0$) shifts the ground-state energy to $-4.000\;\au$, pushes the single-electron cutoff to the $\mathrm{He}^+$ limit ($161\;\eV$), and completely eliminates the DER secondary plateau—yielding a mean enhancement ratio $\mathrm{Full}/(V_{ee}=0) = 7.6\times 10^3\times$ across $245\text{--}280\;\eV$ ($>10^4\times$ peak) and $\mathrm{Full}/\mathrm{SAE}\approx 7\times 10^5\times$. Sweeping the continuous correlation dial $\lambda_{ee}\in\{0, 0.25, 0.50, 0.75, 1.00\}$ (Fig.~\ref{fig:fig10}(c)--(d)) reveals a sharp five-order threshold jump in DER band yield from $4.86\times 10^{-17}$ ($\lambda_{ee}=0$) to $2.22\times 10^{-12}$ ($\lambda_{ee}=0.25$) and $4.35\times 10^{-12}$ ($\lambda_{ee}=0.50$), accompanied by monotonic growth in post-pulse linear entanglement $\Slin(T_p)$ from $0.0000$ to $0.4409$.
+Turning off electron--electron correlation ($\lambda_{ee}=0$) shifts the ground-state energy to $-4.000\;\au$, pushes the single-electron cutoff to the $\mathrm{He}^+$ limit ($161\;\eV$), and completely eliminates the DER secondary plateau—yielding a mean enhancement ratio $\mathrm{Full}/(V_{ee}=0) = 7.6\times 10^3\times$ across $245\text{--}280\;\eV$ ($>10^4\times$ peak) and $\mathrm{Full}/\mathrm{SAE}\approx 7\times 10^5\times$. Sweeping the continuous correlation dial $\lambda_{ee}\in\{0, 0.25, 0.50, 0.75, 1.00\}$ (figure~\ref{fig:fig10}(c)--(d)) reveals a sharp five-order threshold jump in DER band yield from $4.86\times 10^{-17}$ ($\lambda_{ee}=0$) to $2.22\times 10^{-12}$ ($\lambda_{ee}=0.25$) and $4.35\times 10^{-12}$ ($\lambda_{ee}=0.50$), accompanied by monotonic growth in post-pulse linear entanglement $\Slin(T_p)$ from $0.0000$ to $0.4409$.
 
-First-principles integration of classical two-electron Newton trajectories in the 400~nm field recovers maximum single-electron return energy $3.173\,\Up$ and simultaneous double-electron recombination energies $4.700\,\Up$ (Case~I, sequential double release near a single field extremum) and $5.550\,\Up$ (Case~II, half-cycle-staggered release). Overlaid directly on the quantum Gabor time-frequency spectrogram (Fig.~\ref{fig:fig10}(a)), the classical Case~I and Case~II curves trace the $200\text{--}265\;\eV$ quantum emission ridge with sub-cycle fidelity. Furthermore, scanning peak intensity across $I=1.50, 2.25, 3.00\times 10^{15}\;\mathrm{W/cm^2}$ yields measured DER cutoffs of $212.7$, $267.9$, and $312.2\;\eV$, tracking the experimental SER-vs.-DER scaling of Ref.~\cite{Wang2026NatPhot} along $I_0 + 5.5\,\Up$ (Fig.~\ref{fig:fig10}(b) inset).
+First-principles integration of classical two-electron Newton trajectories in the 400~nm field recovers maximum single-electron return energy $3.173\,\Up$ and simultaneous double-electron recombination energies $4.700\,\Up$ (Case~I, sequential double release near a single field extremum) and $5.550\,\Up$ (Case~II, half-cycle-staggered release). Overlaid directly on the quantum Gabor time-frequency spectrogram (figure~\ref{fig:fig10}(a)), the classical Case~I and Case~II curves trace the $200\text{--}265\;\eV$ quantum emission ridge with sub-cycle fidelity. Furthermore, scanning peak intensity across $I=1.50, 2.25, 3.00\times 10^{15}\;\mathrm{W/cm^2}$ yields measured DER cutoffs of $212.7$, $267.9$, and $312.2\;\eV$, tracking the experimental SER-vs.-DER scaling of Ref.~\cite{Wang2026NatPhot} along $I_0 + 5.5\,\Up$ (figure~\ref{fig:fig10}(b) inset).
 
-\begin{figure*}[t]
+\begin{figure}[htbp]
   \centering
   \includegraphics[width=\textwidth]{../figures/fig10_day1_semiclassical_intensity_and_vee_dial.pdf}
   \caption{(a) Quantum Gabor time-frequency spectrogram of correlated 400~nm helium overlaid with first-principles classical SER ($3.17\,\Up$) and DER Case~I ($4.68\,\Up$) / Case~II ($5.53\,\Up$) return trajectories. (b) Intensity scaling of the DER secondary cutoff at $1.50$, $2.25$, and $3.00\times 10^{15}\;\mathrm{W/cm^2}$; inset compares TDSE cutoffs against the experimental data of Wang \emph{et al.}~\cite{Wang2026NatPhot}. (c)--(d) Continuous correlation dial $\lambda_{ee} V_{ee}$ demonstrating five-order DER emergence and correlated two-electron entanglement growth $\Slin(T_p)$.}
   \label{fig:fig10}
-\end{figure*}
+\end{figure}
 
 % ============================================================================
 \section{Full 3D+3D \textit{Ab Initio} Helium DER Dynamics and Convergence}
@@ -188,26 +182,28 @@ All 3D+3D production benchmarks were executed on the NSCCSZ LineShine (\textit{L
 
 Live 2-node A/B benchmarking on 52 coupled channels ($N_r=240$) confirms that \texttt{sparse\_cheb} reduces dipole wall time from $172.13\;\mathrm{ms}$ (\texttt{dense\_cn}) to $10.39\;\mathrm{ms}$—a $16.56\times$ dipole speedup and $2.34\times$ full-step acceleration (reaching $31.5\times$ dipole / $5.2\times$ full-step speedup at 106 channels). Table~\ref{tab:scaling} details our live strong scaling from 1 to 4 nodes (576 to 2,304 compute cores). On $N_r=480$, 52 channels ($11.98\times 10^6$ complex unknowns), wall time drops from $44.73\;\mathrm{ms/step}$ (1N) to $19.08\;\mathrm{ms/step}$ (2N, $2.34\times$ cache-boosted super-linear speedup) and $11.97\;\mathrm{ms/step}$ (4N, $3.74\times$, $93.4\%$ efficiency), reaching $1.001\times 10^9$ complex unknown$\cdot$steps/s even before \texttt{sym\_1trans}. On the 88-channel basis ($l_{\max}=5, L_{\max}=8$, $9.01\times 10^6$ unknowns), 4-node efficiency reaches $96.7\%$ ($3.87\times$).
 
-\begin{table*}[t]
+\begin{table}[htbp]
 \caption{Live Shenzhen LineShine strong-scaling and phase-profiling benchmarks across 1--4 nodes (576--2,304 compute cores, 16 HMPI ranks/node $\times$ 36 OpenMP threads/rank). Baseline \texttt{two\_trans} entries are measured from Jobs 2480326, 2480323, and 2480329; \texttt{sym\_1trans} A/B rows await Jobs 2480697--2480698.}
 \label{tab:scaling}
-{\footnotesize
-\begin{ruledtabular}
-\begin{tabular}{lccccccc}
+\centering
+\setlength{\tabcolsep}{3.5pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{l c c c c c c c}
+\toprule
 Configuration & Nodes (Cores) & ms/step & Speedup (Eff.) & $10^9\;\mathrm{unk}\!\cdot\!\mathrm{st/s}$ & $V_{ee}$ (ms) & Dipole (ms) & Transp.\ (\%) \\
-\hline
+\midrule
 52ch, $N_r=480$ (12.0M, \texttt{two\_trans}) & 1N (576)   & 44.73 & $1.00\times$ (100\%)  & 0.268 & 10.47 & 3.25 & 62.9\% \\
 52ch, $N_r=480$ (12.0M, \texttt{two\_trans}) & 2N (1,152) & 19.08 & $2.34\times$ (117\%)  & 0.628 &  5.42 & 1.65 & 55.5\% \\
 52ch, $N_r=480$ (12.0M, \texttt{two\_trans}) & 4N (2,304) & 11.97 & $3.74\times$ (93.4\%) & 1.001 &  2.95 & 0.97 & 60.8\% \\
 52ch, $N_r=480$ (12.0M, \texttt{sym\_1trans}) & 2N / 4N   & \textcolor{red!75!black}{2480697/8} & \textcolor{red!75!black}{--} & \textcolor{red!75!black}{--} & \textcolor{red!75!black}{--} & \textcolor{red!75!black}{--} & \textcolor{red!75!black}{--} \\
-\hline
+\midrule
 88ch, $N_r=320$ (9.0M, \texttt{two\_trans})  & 1N (576)   & 39.90 & $1.00\times$ (100\%)  & 0.226 & 10.32 & 2.31 & 63.0\% \\
 88ch, $N_r=320$ (9.0M, \texttt{two\_trans})  & 2N (1,152) & 16.17 & $2.47\times$ (123\%)  & 0.557 &  5.26 & 1.23 & 53.2\% \\
 88ch, $N_r=320$ (9.0M, \texttt{two\_trans})  & 4N (2,304) & 10.32 & $3.87\times$ (96.7\%) & 0.873 &  2.73 & 0.69 & 61.1\% \\
 88ch, $N_r=320$ (9.0M, \texttt{sym\_1trans}) & 2N / 4N   & \textcolor{red!75!black}{2480697/8} & \textcolor{red!75!black}{--} & \textcolor{red!75!black}{--} & \textcolor{red!75!black}{--} & \textcolor{red!75!black}{--} & \textcolor{red!75!black}{--} \\
-\end{tabular}
-\end{ruledtabular}}
-\end{table*}
+\bottomrule
+\end{tabular}}
+\end{table}
 
 From a resource-cost perspective, the high core density and low unit cost of the LineShine ARM many-core partition ($0.01\;\mathrm{RMB}$ per core-hour, $5\times$ lower than standard x86 nodes) translate a full 44,128-step, 52-channel 3D+3D helium evolution ($\sim 250\text{--}400$ core-hours with \texttt{sym\_1trans}) to roughly $3\text{--}4\;\mathrm{RMB}$ ($\lesssim \$0.55\;\mathrm{USD}$) per production spectrum, making systematic multi-intensity and angular-convergence campaigns in full 3D+3D TDSE economically practical for university research groups.
 
@@ -217,10 +213,15 @@ From a resource-cost perspective, the high core density and low unit cost of the
 % ============================================================================
 We have developed, rigorously verified, and deployed at 2,304-core scale an open-source hybrid MPI+OpenMP 3D+3D two-electron TDSE framework to dissect correlated double-electron recombination in 400~nm UV-driven helium. \todo{Finalize closing summary once live 4-node 3D+3D helium DER and angular convergence results are integrated.}
 
-\begin{acknowledgments}
-The authors acknowledge computational resources and technical support provided by the National Supercomputing Center in Shenzhen (NSCCSZ) on the LineShine (\textit{LingSheng}) supercomputer, as well as support from Guangdong Technion -- Israel Institute of Technology (GTIIT).
-\end{acknowledgments}
+\ack{The authors acknowledge computational resources and technical support provided by the National Supercomputing Center in Shenzhen (NSCCSZ) on the LineShine (\textit{LingSheng}) supercomputer.}
 
+\funding{This work was supported by Guangdong Technion -- Israel Institute of Technology (GTIIT). \todo{Add Prof. Ciappina's grant numbers if applicable.}}
+
+\roles{Rui Zhu: Methodology, Software, Validation, Formal analysis, Investigation, Visualization, Writing -- original draft. Marcelo F. Ciappina: Conceptualization, Supervision, Resources, Writing -- review \& editing.}
+
+\data{All C++17 source code, verification scripts, raw numerical traces, and plotting workflows that support the findings of this study are openly available at \url{https://github.com/RuiZhu1/lineshine-tdse}.}
+
+\bibliographystyle{iopart-num}
 \bibliography{refs}
 
 \end{document}
