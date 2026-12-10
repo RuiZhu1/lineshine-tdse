@@ -189,6 +189,9 @@ def load_3d_campaign(folder: Path, tag: str, E0: float) -> Optional[dict]:
         ("kmax0", f"he3d_52ch_{tag}_kmax0", "acc_z"),
         ("sae", f"he3d_sae_{tag}", "a_z"),
     ]
+    # First pass: compute absolute spectra so ALL curves share ONE common physical normalization
+    # (S_max of Full correlated 3D+3D He in the SER plateau), preserving exact physical yield ratios!
+    raw_runs = {}
     for key, stem, acc_col in specs:
         j = load_json_if(folder / f"{stem}.json")
         c = folder / f"{stem}.csv"
@@ -197,12 +200,19 @@ def load_3d_campaign(folder: Path, tag: str, E0: float) -> Optional[dict]:
         tr = load_trace_csv(c)
         col = acc_col if acc_col in tr else ("acc_z" if "acc_z" in tr else "a_z")
         ev, sp = hhg_spectrum_ev(tr["t"], tr[col], power_win=2)
-        m_ref = (ev >= 5.0) & (ev <= min(70.0, out["cut_he_eV"]))
-        ref = float(np.max(sp[m_ref]))
-        pn = np.maximum(sp / ref, 1e-20)
+        raw_runs[key] = (j, tr, ev, sp)
 
-        der_lo = out["cut_hep_eV"] + 15.0
-        der_hi = out["cut_der55_eV"] + 10.0
+    if "full" not in raw_runs:
+        return None
+    ev_f, sp_f = raw_runs["full"][2], raw_runs["full"][3]
+    m_ref = (ev_f >= 10.0) & (ev_f <= min(85.0, out["cut_he_eV"]))
+    common_ref = float(np.max(sp_f[m_ref]))
+
+    for key, (j, tr, ev, sp) in raw_runs.items():
+        pn = np.maximum(sp / common_ref, 1e-22)
+
+        der_lo = max(out["cut_hep_eV"] + 25.0, out["cut_der47_eV"] - 10.0)
+        der_hi = out["cut_der55_eV"] + 15.0
         art_band = band_stats(ev, pn, 315.0, 360.0)
         out["runs"][key] = {
             "meta": {
@@ -221,7 +231,7 @@ def load_3d_campaign(folder: Path, tag: str, E0: float) -> Optional[dict]:
             "bands": {
                 "ser": band_stats(ev, pn, 20.0, out["cut_he_eV"]),
                 "der": band_stats(ev, pn, der_lo, der_hi),
-                "post_der_floor": band_stats(ev, pn, out["cut_der55_eV"] + 40.0, min(400.0, float(ev[-1]))),
+                "post_der_floor": band_stats(ev, pn, out["cut_der55_eV"] + 60.0, min(420.0, float(ev[-1]))),
                 "old_338eV_check": art_band,
             },
         }
@@ -251,13 +261,13 @@ def plot_campaign_panel(ax: plt.Axes, camp: dict, title: str, xmax: float) -> No
 
     ylim_top = 15.0
     ax.set_xlim(5.0, xmax)
-    ax.set_ylim(1e-16, ylim_top)
+    ax.set_ylim(1e-18, ylim_top)
     ax.text(camp["cut_he_eV"] + 1.5, 4.0, r"He SER", fontsize=6.6, rotation=90, va="top", color=C["black"])
     ax.text(camp["cut_hep_eV"] + 1.5, 4.0, r"$\mathrm{He}^+$", fontsize=6.6, rotation=90, va="top", color=C["orange"])
     ax.text(camp["cut_der55_eV"] + 1.5, 4.0, r"$I_0+5.5U_p$", fontsize=6.6, rotation=90, va="top", color=C["purple"])
 
     ax.set_xlabel(r"Harmonic photon energy $\hbar\Omega$ (eV)")
-    ax.set_ylabel(r"Normalized 3D HHG power $S(\Omega)/S_{\max}$")
+    ax.set_ylabel(r"3D HHG power $S(\Omega) / S_{\max}^{\mathrm{Full}}$ (common scale)")
     ax.set_title(title)
     ax.legend(loc="lower left", frameon=True, framealpha=0.94, edgecolor="#cccccc", fontsize=6.8)
 
