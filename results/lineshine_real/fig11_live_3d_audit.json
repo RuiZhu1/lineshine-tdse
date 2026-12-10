@@ -1,0 +1,83 @@
+{
+  "scaling_summary": {
+    "Nr480_52ch_2trans": {
+      "1N_576c": {
+        "real_wall_ms": 1789.089298,
+        "ms_per_step": 44.72723245,
+        "transpose_ms": 1126.060619,
+        "transpose_pct": 62.94043680540758,
+        "vee_ms": 418.739189,
+        "dipole_ms": 129.96962,
+        "r12_ms": 114.155425,
+        "billion_unk_steps_per_sec": 0.2678636558475462,
+        "final_norm": 1,
+        "final_exch_residual": 1.176260205927154e-15
+      },
+      "2N_1152c": {
+        "real_wall_ms": 763.314778,
+        "ms_per_step": 19.08286945,
+        "transpose_ms": 423.691212,
+        "transpose_pct": 55.5067482264833,
+        "vee_ms": 216.7125700000001,
+        "dipole_ms": 66.04967699999999,
+        "r12_ms": 56.72243000000001,
+        "billion_unk_steps_per_sec": 0.6278301086422828,
+        "final_norm": 0.9999999999999997,
+        "final_exch_residual": 1.13899359547771e-15
+      },
+      "4N_2304c": {
+        "real_wall_ms": 478.728552,
+        "ms_per_step": 11.9682138,
+        "transpose_ms": 290.841618,
+        "transpose_pct": 60.75292914636936,
+        "vee_ms": 117.942567,
+        "dipole_ms": 38.860206,
+        "r12_ms": 30.921810999999998,
+        "billion_unk_steps_per_sec": 1.0010516356250254,
+        "final_norm": 1.000000000000003,
+        "final_exch_residual": 1.25607396694702e-15
+      }
+    },
+    "Nr480_52ch_1trans": {},
+    "Nr320_88ch_2trans": {
+      "1N_576c": {
+        "real_wall_ms": 798.067007,
+        "ms_per_step": 39.90335035,
+        "transpose_ms": 502.658985,
+        "transpose_pct": 62.984559014604145,
+        "vee_ms": 206.450005,
+        "dipole_ms": 46.227696,
+        "r12_ms": 42.654052,
+        "billion_unk_steps_per_sec": 0.22582564924902354,
+        "final_norm": 0.9999999999999928,
+        "final_exch_residual": 1.191874962812805e-15
+      },
+      "2N_1152c": {
+        "real_wall_ms": 323.40379,
+        "ms_per_step": 16.1701895,
+        "transpose_ms": 171.912956,
+        "transpose_pct": 53.15737208892945,
+        "vee_ms": 105.292118,
+        "dipole_ms": 24.677758,
+        "r12_ms": 21.45065,
+        "billion_unk_steps_per_sec": 0.5572723807596689,
+        "final_norm": 0.999999999999995,
+        "final_exch_residual": 9.930136612989092e-16
+      },
+      "4N_2304c": {
+        "real_wall_ms": 206.378225,
+        "ms_per_step": 10.31891125,
+        "transpose_ms": 126.100505,
+        "transpose_pct": 61.1016520759397,
+        "vee_ms": 54.653969,
+        "dipole_ms": 13.846749,
+        "r12_ms": 11.696311999999999,
+        "billion_unk_steps_per_sec": 0.8732704237571576,
+        "final_norm": 1.000000000000001,
+        "final_exch_residual": 1.252388656411805e-15
+      }
+    },
+    "Nr320_88ch_1trans": {}
+  },
+  "campaigns": {}
+}
