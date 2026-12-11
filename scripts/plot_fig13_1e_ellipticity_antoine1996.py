@@ -348,18 +348,19 @@ def main() -> int:
     ax_n.tick_params(labelsize=6.3)
     ax_n.grid(True, ls=":", alpha=0.45)
 
-    ax.text(0.02, 0.03,
-            r"Cutoff harmonics (H21, H25): $|\psi| \le 2^\circ$ (linear $\varepsilon_{\mathrm{harm}}\!\propto\!\varepsilon$)" + "\n"
-            + r"Low-order H9: $|\psi|_{\max}=39^\circ$ (cf.\ Antoine \emph{et al.} $\sim 30^\circ$)",
-            transform=ax.transAxes, fontsize=7.2,
-            bbox=dict(boxstyle="round,pad=0.3", fc="white", ec="#cccccc", alpha=0.93))
+    ax.text(0.02, 0.96,
+            r"Cutoff harmonics (H21, H25): $|\psi| \le 1.8^\circ$" + "\n"
+            + r"Low-order H9: $|\psi|_{\max}=38.9^\circ$ (cf.\ Antoine $\sim 30^\circ$)",
+            transform=ax.transAxes, fontsize=7.1, va="top",
+            bbox=dict(boxstyle="round,pad=0.3", fc="white", ec="#cccccc", alpha=0.94))
+    ax.axhspan(-2.0, 2.0, color=C["green"], alpha=0.09, zorder=0)
     ax.set_xlim(-0.01, 0.51)
-    ax.set_ylim(-36, 56)
+    ax.set_ylim(-46, 56)
     ax.set_xlabel(r"Driving laser ellipticity $\varepsilon$")
     ax.set_ylabel(r"Ellipse rotation angle $\psi$ (deg, Stokes $s_2/s_1$)")
     ax.set_title(r"(d) Harmonic Ellipse Rotation Angle (cf.\ Antoine \emph{et al.} Fig.\ 8)")
     ax.grid(True, which="major", ls=":", alpha=0.45)
-    ax.legend(loc="lower left", bbox_to_anchor=(0.0, 0.16), frameon=True, framealpha=0.92, fontsize=6.9)
+    ax.legend(loc="lower left", ncol=2, frameon=True, framealpha=0.94, fontsize=6.7)
 
     audit["meta"] = {
         "n_eps_400": len(rec_400),
