@@ -18,7 +18,9 @@ enum class PulseShape {
   SIN2_VPOT,       // Bauer & Koval / Qprop 2.0: A_z(t) = A0 * sin^2(w*t/(2*nc)) * sin(w*t + cep)
   TRAPEZOID_VPOT,  // Tulsky & Bauer HHG: smooth sin^2 ramp-up (n_ramp), flat-top (n_flat), sin^2 ramp-down (n_ramp)
   CW_CIRCULAR,     // Bauer & Koval Sec 4.5: Ex = E0*cos(wt), Ey = -E0*sin(wt)
-  SIN2_CIRCULAR    // Tulsky & Bauer attoclock: Ax = (E0/w)*sin^2*sin, Ay = (E0/w)*sin^2*cos
+  SIN2_CIRCULAR,   // Tulsky & Bauer attoclock: Ax = (E0/w)*sin^2*sin, Ay = (E0/w)*sin^2*cos
+  SIN2_ELLIP,      // Antoine et al. PRA 53, 1725 (1996) xy elliptical pulse with sin^2 envelope (constant intensity vs eps)
+  TRAPEZOID_ELLIP  // Antoine et al. (1996) xy elliptical pulse with smooth sin^2 ramp + flat-top plateau
 };
 
 struct Qprop1eConfig {
@@ -26,6 +28,7 @@ struct Qprop1eConfig {
   std::size_t Nr = 1000;       // radial grid points
   int L = 20;                  // number of l quantum numbers (0..L-1)
   int m0 = 0;                  // magnetic quantum number for qprop_dim == 34
+  bool even_z_parity = false;  // Mode 44 optimization: keep only (l+m) even channels (exact for 1s in xy plane)
   double dr = 0.2;             // radial spacing h
   double Z = 1.0;              // nuclear charge
   double pot_cutoff = 0.0;     // <= 0 -> pure -Z/r Coulomb; >0 -> linear cutoff from Rco to 2*Rco
@@ -39,6 +42,7 @@ struct Qprop1eConfig {
   PulseShape pulse = PulseShape::TRAPEZOID_VPOT;
   double omega = 0.05695419;   // 800 nm photon energy in a.u.
   double E0 = 0.0533799;       // peak E-field (0.05338 -> 1e14 W/cm^2)
+  double ellipticity = 0.0;    // laser ellipticity eps in [-1, 1] for *_ELLIP pulses (0=linear x, 1=circular)
   double n_cycles = 10.0;      // total cycles for sin2/cw, or 2*n_ramp + n_flat for trapezoid
   double n_ramp = 2.0;         // cycles in sin^2 ramp-up/down for TRAPEZOID_VPOT
   double cep = 0.0;            // carrier-envelope phase
@@ -146,6 +150,7 @@ class Qprop1eSolver {
   std::size_t n_chan_ = 1;
   std::vector<int> chan_l_;
   std::vector<int> chan_m_;
+  std::vector<int> lm_to_chan_;
 
   std::vector<cplx> phi_;
   std::vector<cplx> phi0_;
@@ -173,6 +178,7 @@ class Qprop1eSolver {
   std::vector<std::vector<Pair44>> pairs44_by_l_p1_;
   std::vector<std::vector<Pair44>> pairs44_by_l_m1_;
   mutable std::vector<TridiagScratch> scr_pool_;
+  std::size_t step_counter_ = 0;
 };
 
 inline std::string to_string(PropBackend b) {

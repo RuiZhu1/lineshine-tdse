@@ -19,9 +19,10 @@ using namespace lineshine;
 
 void print_usage() {
   std::cerr << "Usage: qprop1e [options]\n"
-            << "  --dim 34|44 --Nr N --L L --m0 M --dr H --Z Z --pot-cutoff RCO --he-sae\n"
-            << "  --imag-width W --imag-vmax V --imag-order P --pulse none|sin2|trapezoid|cw_circ|sin2_circ\n"
-            << "  --omega W --E0 E --cycles NC --ramp NR --cep PHI --dt DT --steps S\n"
+            << "  --dim 34|44 --even-z-parity --Nr N --L L --m0 M --dr H --Z Z --pot-cutoff RCO --he-sae\n"
+            << "  --imag-width W --imag-vmax V --imag-order P\n"
+            << "  --pulse none|sin2|trapezoid|cw_circ|sin2_circ|sin2_ellip|trapezoid_ellip\n"
+            << "  --omega W --E0 E --ellipticity EPS --cycles NC --ramp NR --cep PHI --dt DT --steps S\n"
             << "  --imag-steps NS --imag-dt DT --init random|1s\n"
             << "  --backend serial|omp_exact|parity_split --threads P --emulate-mpi D\n"
             << "  --compare-serial --trace-csv PATH --sample-every K\n";
@@ -33,6 +34,8 @@ PulseShape parse_pulse(const std::string& s) {
   if (s == "trapezoid") return PulseShape::TRAPEZOID_VPOT;
   if (s == "cw_circ") return PulseShape::CW_CIRCULAR;
   if (s == "sin2_circ") return PulseShape::SIN2_CIRCULAR;
+  if (s == "sin2_ellip") return PulseShape::SIN2_ELLIP;
+  if (s == "trapezoid_ellip") return PulseShape::TRAPEZOID_ELLIP;
   throw std::invalid_argument("Unknown pulse: " + s);
 }
 
@@ -75,6 +78,7 @@ int main(int argc, char** argv) {
       print_usage();
       return 0;
     } else if (arg == "--dim") cfg.qprop_dim = std::stoi(need_val(arg));
+    else if (arg == "--even-z-parity") cfg.even_z_parity = true;
     else if (arg == "--Nr") cfg.Nr = static_cast<std::size_t>(std::stoul(need_val(arg)));
     else if (arg == "--L") cfg.L = std::stoi(need_val(arg));
     else if (arg == "--m0") cfg.m0 = std::stoi(need_val(arg));
@@ -88,6 +92,7 @@ int main(int argc, char** argv) {
     else if (arg == "--pulse") cfg.pulse = parse_pulse(need_val(arg));
     else if (arg == "--omega") cfg.omega = std::stod(need_val(arg));
     else if (arg == "--E0") cfg.E0 = std::stod(need_val(arg));
+    else if (arg == "--ellipticity") cfg.ellipticity = std::stod(need_val(arg));
     else if (arg == "--cycles") cfg.n_cycles = std::stod(need_val(arg));
     else if (arg == "--ramp") cfg.n_ramp = std::stod(need_val(arg));
     else if (arg == "--cep") cfg.cep = std::stod(need_val(arg));
@@ -204,6 +209,8 @@ int main(int argc, char** argv) {
   std::cout << std::setprecision(16)
             << "{\n"
             << "  \"qprop_dim\": " << cfg.qprop_dim << ",\n"
+            << "  \"even_z_parity\": " << (cfg.even_z_parity ? "true" : "false") << ",\n"
+            << "  \"ellipticity\": " << cfg.ellipticity << ",\n"
             << "  \"backend\": \"" << to_string(cfg.backend) << "\",\n"
             << "  \"threads\": " << cfg.num_threads << ",\n"
             << "  \"emulate_mpi\": " << cfg.emulate_mpi_ranks << ",\n"

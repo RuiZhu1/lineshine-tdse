@@ -279,9 +279,16 @@ inline void apply_simpson_d1_cn(std::size_t Nr, double h, double c_step,
   }
 }
 
+#if defined(__GNUC__) && !defined(__clang__)
+#define LINESHINE_NO_SLP __attribute__((optimize("no-tree-slp-vectorize")))
+#else
+#define LINESHINE_NO_SLP
+#endif
+
 /// Apply paired two-channel mixed derivative step:
 ///   exp(-i * dt * H_mix),  H_mix = -i * [[0, conj(gamma)], [gamma, 0]] \otimes M1^{-1} D1
 /// Exact unitary 2x2 diagonalization Q(chi) followed by two decoupled real CN steps.
+LINESHINE_NO_SLP
 inline void apply_paired_mix_step(std::size_t Nr, double h, double dt_sub,
                                   cplx gamma, cplx* phi_a, cplx* phi_b,
                                   TridiagScratch& scr) {
@@ -289,16 +296,19 @@ inline void apply_paired_mix_step(std::size_t Nr, double h, double dt_sub,
   if (mag < 1e-18 || dt_sub == 0.0) return;
   scr.ensure(Nr);
 
-  const cplx phase = gamma / mag;          // e^{i chi}
-  const cplx inv_phase = std::conj(phase); // e^{-i chi}
+  const double pr = gamma.real() / mag;
+  const double pi = gamma.imag() / mag;
   constexpr double inv_sqrt2 = 0.70710678118654752440;
 
   cplx* u_plus = scr.aux1.data();
   cplx* u_minus = scr.aux2.data();
   for (std::size_t i = 0; i < Nr; ++i) {
-    const cplx b_rot = inv_phase * phi_b[i];
-    u_plus[i] = inv_sqrt2 * (phi_a[i] + b_rot);
-    u_minus[i] = inv_sqrt2 * (phi_a[i] - b_rot);
+    const double ar = phi_a[i].real(), ai = phi_a[i].imag();
+    const double br = phi_b[i].real(), bi = phi_b[i].imag();
+    const double brot_r = pr * br + pi * bi;
+    const double brot_i = pr * bi - pi * br;
+    u_plus[i] = cplx(inv_sqrt2 * (ar + brot_r), inv_sqrt2 * (ai + brot_i));
+    u_minus[i] = cplx(inv_sqrt2 * (ar - brot_r), inv_sqrt2 * (ai - brot_i));
   }
 
   // Note: CN uses c = +0.5 * dt_sub * mag for +mode and -0.5 * dt_sub * mag for -mode
@@ -307,8 +317,12 @@ inline void apply_paired_mix_step(std::size_t Nr, double h, double dt_sub,
   apply_simpson_d1_cn(Nr, h, -c_half, u_minus, scr);
 
   for (std::size_t i = 0; i < Nr; ++i) {
-    phi_a[i] = inv_sqrt2 * (u_plus[i] + u_minus[i]);
-    phi_b[i] = phase * inv_sqrt2 * (u_plus[i] - u_minus[i]);
+    const double upr = u_plus[i].real(), upi = u_plus[i].imag();
+    const double umr = u_minus[i].real(), umi = u_minus[i].imag();
+    phi_a[i] = cplx(inv_sqrt2 * (upr + umr), inv_sqrt2 * (upi + umi));
+    const double dr_u = inv_sqrt2 * (upr - umr);
+    const double di_u = inv_sqrt2 * (upi - umi);
+    phi_b[i] = cplx(pr * dr_u - pi * di_u, pr * di_u + pi * dr_u);
   }
 }
 
@@ -317,26 +331,35 @@ inline void apply_paired_mix_step(std::size_t Nr, double h, double dt_sub,
 /// Wait: Cayley unitary step (I + i*(dt/2)*H)^{-1} (I - i*(dt/2)*H) has CLOSED FORM!
 /// For H = [[0, w^*], [w, 0]] with a = i*(dt/2)*w^*, b = i*(dt/2)*w:
 ///   (I + M)^{-1}(I - M) = 1/(1 + |s|^2) * [[1 - |s|^2, -2 i (dt/2) w^*], [-2 i (dt/2) w, 1 - |s|^2]], where s = (dt/2)|w|.
+LINESHINE_NO_SLP
 inline void apply_paired_ang_cn(std::size_t Nr, double h, double dt_sub,
                                   int lp1, cplx gamma_vecpot,
                                   cplx gamma_length, // non-zero only if length gauge E(t) != 0
                                   cplx* phi_a, cplx* phi_b) {
   const double half_dt = 0.5 * dt_sub;
   const double lp1_d = static_cast<double>(lp1);
+  const double gv_r = gamma_vecpot.real(), gv_i = gamma_vecpot.imag();
+  const double gl_r = gamma_length.real(), gl_i = gamma_length.imag();
   // kappa(r) = gamma_length * r + i * (l+1) * gamma_vecpot / r
   for (std::size_t i = 0; i < Nr; ++i) {
     const double r = static_cast<double>(i + 1) * h;
-    const cplx kappa = gamma_length * r + cplx(0.0, lp1_d / r) * gamma_vecpot;
-    const double k2 = std::norm(kappa);
-    const double s2 = half_dt * half_dt * k2;
-    const double denom = 1.0 + s2;
-    const double c_diag = (1.0 - s2) / denom;
-    const cplx off_ab = cplx(0.0, -2.0 * half_dt / denom) * std::conj(kappa);
-    const cplx off_ba = cplx(0.0, -2.0 * half_dt / denom) * kappa;
-    const cplx a0 = phi_a[i];
-    const cplx b0 = phi_b[i];
-    phi_a[i] = c_diag * a0 + off_ab * b0;
-    phi_b[i] = off_ba * a0 + c_diag * b0;
+    const double inv_r = lp1_d / r;
+    const double kr = gl_r * r - inv_r * gv_i;
+    const double ki = gl_i * r + inv_r * gv_r;
+    const double s2 = half_dt * half_dt * (kr * kr + ki * ki);
+    const double inv_den = 1.0 / (1.0 + s2);
+    const double c_diag = (1.0 - s2) * inv_den;
+    const double scale = -2.0 * half_dt * inv_den;
+    const double off_ab_r = scale * ki;
+    const double off_ab_i = scale * kr;
+    const double off_ba_r = -off_ab_r;
+    const double off_ba_i = off_ab_i;
+    const double ar = phi_a[i].real(), ai = phi_a[i].imag();
+    const double br = phi_b[i].real(), bi = phi_b[i].imag();
+    phi_a[i] = cplx(c_diag * ar + off_ab_r * br - off_ab_i * bi,
+                    c_diag * ai + off_ab_r * bi + off_ab_i * br);
+    phi_b[i] = cplx(c_diag * br + off_ba_r * ar - off_ba_i * ai,
+                    c_diag * bi + off_ba_r * ai + off_ba_i * ar);
   }
 }
 

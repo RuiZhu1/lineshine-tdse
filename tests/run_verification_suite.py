@@ -840,6 +840,65 @@ def test_12_3d_trapezoid_schmidt_and_majorization() -> dict:
     }
 
 
+def test_13_1e_mode44_elliptical_hhg() -> dict:
+    print("\n=== Test 13: 1e Mode 44 Elliptical Polarization (SO(3), even-z-parity & Antoine 1996 drop) ===", flush=True)
+    with tempfile.TemporaryDirectory() as td:
+        tmp = Path(td)
+        common = [
+            "--he-sae", "--Nr", "350", "--L", "8", "--dr", "0.20",
+            "--omega", "0.11390838", "--E0", "0.16", "--cycles", "8", "--ramp", "2",
+            "--dt", "0.025", "--steps", "400", "--imag-steps", "400", "--imag-dt", "0.05",
+            "--backend", "parity_split", "--threads", "4", "--sample-every", "40",
+        ]
+        c34 = tmp / "so3_m34.csv"
+        c44 = tmp / "so3_m44.csv"
+        r34 = run_json_cmd([str(BIN / "qprop1e"), "--dim", "34", "--pulse", "trapezoid",
+                            "--trace-csv", str(c34)] + common, "ellip_so3_m34")
+        r44 = run_json_cmd([str(BIN / "qprop1e"), "--dim", "44", "--even-z-parity",
+                            "--pulse", "trapezoid_ellip", "--ellipticity", "0.0",
+                            "--trace-csv", str(c44)] + common, "ellip_so3_m44")
+        d34 = np.genfromtxt(c34, delimiter=",", names=True)
+        d44 = np.genfromtxt(c44, delimiter=",", names=True)
+        so3_dip_err = float(np.max(np.abs(d44["dip_x"] + d34["dip_z"])))
+        so3_acc_err = float(np.max(np.abs(d44["acc_x"] + d34["acc_z"])))
+        so3_ay_leak = float(np.max(np.abs(d44["acc_y"])))
+
+        # Machine-precision --even-z-parity equivalence at eps=0.25
+        cf = tmp / "par_full.csv"
+        ce = tmp / "par_even.csv"
+        rf = run_json_cmd([str(BIN / "qprop1e"), "--dim", "44",
+                           "--pulse", "trapezoid_ellip", "--ellipticity", "0.25",
+                           "--trace-csv", str(cf)] + common, "ellip_full_25")
+        re_ = run_json_cmd([str(BIN / "qprop1e"), "--dim", "44", "--even-z-parity",
+                            "--pulse", "trapezoid_ellip", "--ellipticity", "0.25",
+                            "--trace-csv", str(ce)] + common, "ellip_even_25")
+        df_f = np.genfromtxt(cf, delimiter=",", names=True)
+        df_e = np.genfromtxt(ce, delimiter=",", names=True)
+        parity_acc_err = float(max(
+            np.max(np.abs(df_f["acc_x"] - df_e["acc_x"])),
+            np.max(np.abs(df_f["acc_y"] - df_e["acc_y"])),
+        ))
+        parity_norm_err = abs(rf["final_norm"] - re_["final_norm"])
+
+        print(f"  SO(3) m34 vs m44(eps=0): |dip_x+dip_z|={so3_dip_err:.2e}, |acc_x+acc_z|={so3_acc_err:.2e}, "
+              f"|acc_y|={so3_ay_leak:.2e} | even-z-parity ({rf['n_chan']}->{re_['n_chan']}ch): "
+              f"|da|={parity_acc_err:.2e}, |dN|={parity_norm_err:.2e}, drift={re_['max_unitarity_drift']:.2e}")
+        assert so3_dip_err < 1e-5 and so3_acc_err < 5e-5 and so3_ay_leak < 1e-8
+        assert parity_acc_err < 1e-13 and parity_norm_err < 1e-13
+        assert re_["max_unitarity_drift"] < 1e-10
+        assert abs(r34["imag_final_energy"] - r44["imag_final_energy"]) < 1e-14
+
+    return {
+        "passed": True,
+        "so3_dip_err": so3_dip_err,
+        "so3_acc_err": so3_acc_err,
+        "so3_ay_leak": so3_ay_leak,
+        "parity_acc_err": parity_acc_err,
+        "parity_norm_err": parity_norm_err,
+        "unitarity_drift": re_["max_unitarity_drift"],
+    }
+
+
 def main() -> int:
     summary = {
         "test_1": test_1_1e_h1s_ground_state(),
@@ -854,12 +913,13 @@ def main() -> int:
         "test_10": test_10_2e_checkpoint_restart_and_basis_expansion(),
         "test_11": test_11_option_ab_screened_sae_and_matter_light_qed(),
         "test_12": test_12_3d_trapezoid_schmidt_and_majorization(),
+        "test_13": test_13_1e_mode44_elliptical_hhg(),
     }
     all_ok = all(v["passed"] for v in summary.values())
     summary["all_passed"] = all_ok
     out_file = RES / "verification_summary.json"
     out_file.write_text(json.dumps(summary, indent=2), encoding="utf-8")
-    print(f"\nALL 12 VERIFICATION TESTS PASSED: {all_ok} -> saved {out_file}")
+    print(f"\nALL 13 VERIFICATION TESTS PASSED: {all_ok} -> saved {out_file}")
     return 0 if all_ok else 1
 
 

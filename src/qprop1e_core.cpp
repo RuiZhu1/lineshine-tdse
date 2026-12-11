@@ -1,3 +1,8 @@
+#if defined(__GNUC__) && !defined(__clang__)
+// Work around GCC 15 AVX2/FMA SLP complex-pattern miscompilation in Mode 44
+#pragma GCC optimize("no-tree-slp-vectorize")
+#endif
+
 #include "qprop1e.hpp"
 
 #include <chrono>
@@ -33,16 +38,22 @@ Qprop1eSolver::Qprop1eSolver(const Qprop1eConfig& cfg) : cfg_(cfg) {
       chan_l_[i] = abs_m0 + i;
     }
   } else {
-    n_chan_ = static_cast<std::size_t>(cfg_.L) * static_cast<std::size_t>(cfg_.L);
-    chan_l_.resize(n_chan_);
-    chan_m_.resize(n_chan_);
+    const std::size_t full_lm = static_cast<std::size_t>(cfg_.L) * static_cast<std::size_t>(cfg_.L);
+    lm_to_chan_.assign(full_lm, -1);
+    chan_l_.clear();
+    chan_m_.clear();
+    chan_l_.reserve(cfg_.even_z_parity ? (full_lm / 2 + static_cast<std::size_t>(cfg_.L)) : full_lm);
+    chan_m_.reserve(chan_l_.capacity());
     for (int l = 0; l < cfg_.L; ++l) {
       for (int m = -l; m <= l; ++m) {
-        const std::size_t idx = static_cast<std::size_t>(lm_index(l, m));
-        chan_l_[idx] = l;
-        chan_m_[idx] = m;
+        if (cfg_.even_z_parity && (((l + m) & 1) != 0)) continue;
+        const int c = static_cast<int>(chan_l_.size());
+        lm_to_chan_[static_cast<std::size_t>(lm_index(l, m))] = c;
+        chan_l_.push_back(l);
+        chan_m_.push_back(m);
       }
     }
+    n_chan_ = chan_l_.size();
   }
 
   phi_.assign(n_chan_ * cfg_.Nr, cplx(0.0, 0.0));
@@ -143,28 +154,33 @@ void Qprop1eSolver::precompute_angular_couplings() {
 
     for (int l = 0; l + 1 < cfg_.L; ++l) {
       for (int m = -l; m <= l; ++m) {
-        const int idx_a = lm_index(l, m);
+        const int idx_a = lm_to_chan_[static_cast<std::size_t>(lm_index(l, m))];
+        if (idx_a < 0) continue;
         // Delta m = +1 -> (l+1, m+1)
         {
-          const int idx_b = lm_index(l + 1, m + 1);
-          const double num = static_cast<double>((l + m + 1) * (l + m + 2));
-          const double den = static_cast<double>((2 * l + 1) * (2 * l + 3));
-          const double beta = 0.5 * std::sqrt(num / den);
-          Pair44 p{idx_a, idx_b, l, beta, +1};
-          pairs44_by_l_p1_[l].push_back(p);
-          if ((l & 1) == 0) pairs44_even_p1_.push_back(p);
-          else pairs44_odd_p1_.push_back(p);
+          const int idx_b = lm_to_chan_[static_cast<std::size_t>(lm_index(l + 1, m + 1))];
+          if (idx_b >= 0) {
+            const double num = static_cast<double>((l + m + 1) * (l + m + 2));
+            const double den = static_cast<double>((2 * l + 1) * (2 * l + 3));
+            const double beta = 0.5 * std::sqrt(num / den);
+            Pair44 p{idx_a, idx_b, l, beta, +1};
+            pairs44_by_l_p1_[l].push_back(p);
+            if ((l & 1) == 0) pairs44_even_p1_.push_back(p);
+            else pairs44_odd_p1_.push_back(p);
+          }
         }
         // Delta m = -1 -> (l+1, m-1)
         {
-          const int idx_b = lm_index(l + 1, m - 1);
-          const double num = static_cast<double>((l - m + 1) * (l - m + 2));
-          const double den = static_cast<double>((2 * l + 1) * (2 * l + 3));
-          const double beta = 0.5 * std::sqrt(num / den);
-          Pair44 p{idx_a, idx_b, l, beta, -1};
-          pairs44_by_l_m1_[l].push_back(p);
-          if ((l & 1) == 0) pairs44_even_m1_.push_back(p);
-          else pairs44_odd_m1_.push_back(p);
+          const int idx_b = lm_to_chan_[static_cast<std::size_t>(lm_index(l + 1, m - 1))];
+          if (idx_b >= 0) {
+            const double num = static_cast<double>((l - m + 1) * (l - m + 2));
+            const double den = static_cast<double>((2 * l + 1) * (2 * l + 3));
+            const double beta = 0.5 * std::sqrt(num / den);
+            Pair44 p{idx_a, idx_b, l, beta, -1};
+            pairs44_by_l_m1_[l].push_back(p);
+            if ((l & 1) == 0) pairs44_even_m1_.push_back(p);
+            else pairs44_odd_m1_.push_back(p);
+          }
         }
       }
     }
@@ -413,6 +429,53 @@ void Qprop1eSolver::eval_fields(double t, double& ax, double& ay, double& az,
       ay = A0 * f * c;
       ex = -A0 * (df * s + w * f * c);
       ey = -A0 * (df * c - w * f * s);
+      return;
+    }
+
+    case PulseShape::SIN2_ELLIP: {
+      if (t > Tp) return;
+      const double phi_env = (w * t) / (2.0 * cfg_.n_cycles);
+      const double s_env = std::sin(phi_env);
+      const double f = s_env * s_env;
+      const double df = (w / (2.0 * cfg_.n_cycles)) * std::sin(2.0 * phi_env);
+      const double eps = cfg_.ellipticity;
+      const double inv_n = 1.0 / std::sqrt(1.0 + eps * eps);
+      const double phase = w * t + cfg_.cep;
+      const double s_car = std::sin(phase);
+      const double c_car = std::cos(phase);
+      ax = -A0 * inv_n * f * s_car;
+      ay = +A0 * inv_n * eps * f * c_car;
+      ex = +A0 * inv_n * (df * s_car + w * f * c_car);
+      ey = -A0 * inv_n * eps * (df * c_car - w * f * s_car);
+      return;
+    }
+
+    case PulseShape::TRAPEZOID_ELLIP: {
+      if (t > Tp) return;
+      const double Tramp = cfg_.n_ramp * (2.0 * PI / w);
+      double f = 1.0;
+      double df = 0.0;
+      if (Tramp > 0.0 && t < Tramp) {
+        const double arg = (0.5 * PI * t) / Tramp;
+        const double s = std::sin(arg);
+        f = s * s;
+        df = (0.5 * PI / Tramp) * std::sin(2.0 * arg);
+      } else if (Tramp > 0.0 && t > Tp - Tramp) {
+        const double s_time = Tp - t;
+        const double arg = (0.5 * PI * s_time) / Tramp;
+        const double s = std::sin(arg);
+        f = s * s;
+        df = -(0.5 * PI / Tramp) * std::sin(2.0 * arg);
+      }
+      const double eps = cfg_.ellipticity;
+      const double inv_n = 1.0 / std::sqrt(1.0 + eps * eps);
+      const double phase = w * t + cfg_.cep;
+      const double s_car = std::sin(phase);
+      const double c_car = std::cos(phase);
+      ax = -A0 * inv_n * f * s_car;
+      ay = +A0 * inv_n * eps * f * c_car;
+      ex = +A0 * inv_n * (df * s_car + w * f * c_car);
+      ey = -A0 * inv_n * eps * (df * c_car - w * f * s_car);
       return;
     }
   }
@@ -809,10 +872,18 @@ void Qprop1eSolver::step_parity_split_44(double t_mid, double dt) {
       }
     };
 
-    run_pairs(pairs44_odd_m1_, false, true);
-    run_pairs(pairs44_odd_p1_, true, true);
-    run_pairs(pairs44_even_m1_, false, true);
-    run_pairs(pairs44_even_p1_, true, true);
+    const bool flip_chiral = ((step_counter_ & 1u) != 0u);
+    if (!flip_chiral) {
+      run_pairs(pairs44_odd_m1_, false, true);
+      run_pairs(pairs44_odd_p1_, true, true);
+      run_pairs(pairs44_even_m1_, false, true);
+      run_pairs(pairs44_even_p1_, true, true);
+    } else {
+      run_pairs(pairs44_odd_p1_, true, true);
+      run_pairs(pairs44_odd_m1_, false, true);
+      run_pairs(pairs44_even_p1_, true, true);
+      run_pairs(pairs44_even_m1_, false, true);
+    }
 
 #ifdef _OPENMP
 #pragma omp for schedule(static)
@@ -822,11 +893,19 @@ void Qprop1eSolver::step_parity_split_44(double t_mid, double dt) {
                               &static_real_[c * Nr], pimag, &phi_[c * Nr], scr);
     }
 
-    run_pairs(pairs44_even_p1_, true, false);
-    run_pairs(pairs44_even_m1_, false, false);
-    run_pairs(pairs44_odd_p1_, true, false);
-    run_pairs(pairs44_odd_m1_, false, false);
+    if (!flip_chiral) {
+      run_pairs(pairs44_even_p1_, true, false);
+      run_pairs(pairs44_even_m1_, false, false);
+      run_pairs(pairs44_odd_p1_, true, false);
+      run_pairs(pairs44_odd_m1_, false, false);
+    } else {
+      run_pairs(pairs44_even_m1_, false, false);
+      run_pairs(pairs44_even_p1_, true, false);
+      run_pairs(pairs44_odd_m1_, false, false);
+      run_pairs(pairs44_odd_p1_, true, false);
+    }
   }
+  ++step_counter_;
 }
 
 void Qprop1eSolver::step_real_time(double t, double dt) {
@@ -857,17 +936,35 @@ Qprop1eSample Qprop1eSolver::measure(double t) const {
 
   const std::size_t Nr = cfg_.Nr;
   const double dr = cfg_.dr;
+  const int nthreads = (cfg_.backend == PropBackend::SERIAL_BK2006)
+                           ? 1
+                           : std::max(1, cfg_.num_threads);
 
   double total_norm = 0.0;
-  for (const auto& z : phi_) total_norm += std::norm(z);
+  const std::size_t total_sz = phi_.size();
+#ifdef _OPENMP
+#pragma omp parallel for num_threads(nthreads) reduction(+ : total_norm) schedule(static) if (nthreads > 1 && total_sz > 8192)
+#endif
+  for (std::size_t k = 0; k < total_sz; ++k) {
+    total_norm += std::norm(phi_[k]);
+  }
   s.norm = total_norm * dr;
 
-  if (phi0_.size() == phi_.size()) {
-    cplx ov(0.0, 0.0);
-    for (std::size_t k = 0; k < phi_.size(); ++k) {
-      ov += std::conj(phi0_[k]) * phi_[k];
+  if (phi0_.size() == total_sz) {
+    double ov_re = 0.0;
+    double ov_im = 0.0;
+#ifdef _OPENMP
+#pragma omp parallel for num_threads(nthreads) reduction(+ : ov_re, ov_im) schedule(static) if (nthreads > 1 && total_sz > 8192)
+#endif
+    for (std::size_t k = 0; k < total_sz; ++k) {
+      const double ar = phi0_[k].real(), ai = phi0_[k].imag();
+      const double br = phi_[k].real(), bi = phi_[k].imag();
+      ov_re += ar * br + ai * bi;
+      ov_im += ar * bi - ai * br;
     }
-    s.p_init = std::norm(ov * dr);
+    const double re_s = ov_re * dr;
+    const double im_s = ov_im * dr;
+    s.p_init = re_s * re_s + im_s * im_s;
   } else {
     s.p_init = s.norm;
   }
@@ -883,7 +980,7 @@ Qprop1eSample Qprop1eSolver::measure(double t) const {
       double sum_dU = 0.0;
       for (std::size_t i = 0; i < Nr; ++i) {
         const double r = static_cast<double>(i + 1) * dr;
-        const double re_prod = (std::conj(pa[i]) * pb[i]).real();
+        const double re_prod = pa[i].real() * pb[i].real() + pa[i].imag() * pb[i].imag();
         sum_z += r * re_prod;
         sum_dU += dUdr_[i] * re_prod;
       }
@@ -893,42 +990,66 @@ Qprop1eSample Qprop1eSolver::measure(double t) const {
     s.dip_z = dz;
     s.acc_z = az_exp - s.ez;
   } else {
-    cplx dxy(0.0, 0.0);
-    cplx axy(0.0, 0.0);
-    for (int l = 0; l + 1 < cfg_.L; ++l) {
+    double dxy_re = 0.0, dxy_im = 0.0;
+    double axy_re = 0.0, axy_im = 0.0;
+    const int L_lim = cfg_.L - 1;
+#ifdef _OPENMP
+#pragma omp parallel for num_threads(nthreads) reduction(+ : dxy_re, dxy_im, axy_re, axy_im) schedule(dynamic, 1) if (nthreads > 1 && L_lim > 8)
+#endif
+    for (int l = 0; l < L_lim; ++l) {
       for (const auto& p : pairs44_by_l_p1_[l]) {
         const double fac = -2.0 * p.beta; // <l+1,m+1 | sin(t) e^{+iphi} | l,m>
         const cplx* pa = &phi_[static_cast<std::size_t>(p.a) * Nr];
         const cplx* pb = &phi_[static_cast<std::size_t>(p.b) * Nr];
-        cplx sum_r(0.0, 0.0), sum_dU(0.0, 0.0);
+        double sr_re = 0.0, sr_im = 0.0;
+        double su_re = 0.0, su_im = 0.0;
         for (std::size_t i = 0; i < Nr; ++i) {
           const double r = static_cast<double>(i + 1) * dr;
-          const cplx pr = std::conj(pb[i]) * pa[i];
-          sum_r += r * pr;
-          sum_dU += dUdr_[i] * pr;
+          const double du = dUdr_[i];
+          const double par = pa[i].real(), pai = pa[i].imag();
+          const double pbr = pb[i].real(), pbi = pb[i].imag();
+          // pr = conj(pb[i]) * pa[i]
+          const double pr_re = pbr * par + pbi * pai;
+          const double pr_im = pbr * pai - pbi * par;
+          sr_re += r * pr_re;
+          sr_im += r * pr_im;
+          su_re += du * pr_re;
+          su_im += du * pr_im;
         }
-        dxy += fac * sum_r * dr;
-        axy -= fac * sum_dU * dr;
+        dxy_re += fac * sr_re * dr;
+        dxy_im += fac * sr_im * dr;
+        axy_re -= fac * su_re * dr;
+        axy_im -= fac * su_im * dr;
       }
       for (const auto& p : pairs44_by_l_m1_[l]) {
         const double fac = +2.0 * p.beta; // <l,m | sin(t) e^{+iphi} | l+1,m-1>
         const cplx* pa = &phi_[static_cast<std::size_t>(p.a) * Nr];
         const cplx* pb = &phi_[static_cast<std::size_t>(p.b) * Nr];
-        cplx sum_r(0.0, 0.0), sum_dU(0.0, 0.0);
+        double sr_re = 0.0, sr_im = 0.0;
+        double su_re = 0.0, su_im = 0.0;
         for (std::size_t i = 0; i < Nr; ++i) {
           const double r = static_cast<double>(i + 1) * dr;
-          const cplx pr = std::conj(pa[i]) * pb[i];
-          sum_r += r * pr;
-          sum_dU += dUdr_[i] * pr;
+          const double du = dUdr_[i];
+          const double par = pa[i].real(), pai = pa[i].imag();
+          const double pbr = pb[i].real(), pbi = pb[i].imag();
+          // pr = conj(pa[i]) * pb[i]
+          const double pr_re = par * pbr + pai * pbi;
+          const double pr_im = par * pbi - pai * pbr;
+          sr_re += r * pr_re;
+          sr_im += r * pr_im;
+          su_re += du * pr_re;
+          su_im += du * pr_im;
         }
-        dxy += fac * sum_r * dr;
-        axy -= fac * sum_dU * dr;
+        dxy_re += fac * sr_re * dr;
+        dxy_im += fac * sr_im * dr;
+        axy_re -= fac * su_re * dr;
+        axy_im -= fac * su_im * dr;
       }
     }
-    s.dip_x = dxy.real();
-    s.dip_y = dxy.imag();
-    s.acc_x = axy.real() - s.ex;
-    s.acc_y = axy.imag() - s.ey;
+    s.dip_x = dxy_re;
+    s.dip_y = dxy_im;
+    s.acc_x = axy_re - s.ex;
+    s.acc_y = axy_im - s.ey;
   }
 
   return s;
